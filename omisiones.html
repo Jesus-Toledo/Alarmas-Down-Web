@@ -5,15 +5,65 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cumplimiento de omisiones · Portal NOC</title>
 <link rel="stylesheet" href="inicio.css">
+<link rel="stylesheet" href="omisiones.css">
 </head>
 <body>
-<header class="barra"><div class="barra-in"><a class="marca" href="/"><i>N</i>Portal NOC</a></div></header>
-<main>
-  <a class="volver" href="/">&larr; Inicio</a>
-  <section class="vacio-mod">
-    <h1>Cumplimiento de omisiones</h1>
-    <p>Esta sección está en construcción.</p>
+<header class="barra"><div class="barra-in ancho"><a class="marca" href="/"><i>N</i>Portal NOC</a></div></header>
+
+<main class="ancho">
+  <nav class="pestanas" aria-label="Secciones del reporte">
+    <a href="omisiones.html" class="act" aria-current="page">General</a>
+    <a href="omisiones_grupos.html">Por grupo</a>
+  </nav>
+
+  <div class="cab">
+    <div class="cab-txt">
+      <a class="volver" href="/">&larr; Inicio</a>
+      <h1>Cumplimiento y control de omisiones NOC</h1>
+      <p class="sub" id="subtitulo">Leyendo datos…</p>
+    </div>
+    <div class="cab-der">
+      <label class="chip"><span class="chip-label">Mes</span>
+        <select id="sel-mes" aria-label="Mes"><option value="">Todos</option></select>
+      </label>
+      <button type="button" class="btn-sec" id="btn-recargar" title="Volver a leer el archivo">Recargar</button>
+    </div>
+  </div>
+
+  <div class="aviso" id="aviso" role="status" hidden></div>
+
+  <section class="kpis" id="kpis" aria-label="Indicadores"></section>
+
+  <div id="filtro-usuario" class="filtro-usuario" hidden></div>
+
+  <div class="fila-2">
+    <section class="tarjeta" aria-labelledby="t-usuarios">
+      <h2 id="t-usuarios">Omisiones por usuario y campo</h2>
+      <p class="nota">Más oscuro = más omisiones · clic en un usuario para filtrar todo el tablero.</p>
+      <div class="tabla-scroll" id="tabla-usuarios"></div>
+    </section>
+
+    <div class="col-der">
+      <section class="tarjeta" aria-labelledby="t-mes">
+        <h2 id="t-mes">Omisiones y % de cumplimiento por mes</h2>
+        <div id="grafica-mes"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="tarjeta" aria-labelledby="t-detalle">
+    <div class="det-cab">
+      <div>
+        <h2 id="t-detalle">Tickets con campos por completar</h2>
+        <p class="nota" id="det-nota"></p>
+      </div>
+      <input type="search" id="buscar" placeholder="Buscar por ticket o usuario" aria-label="Buscar ticket o usuario">
+    </div>
+    <div class="tabla-scroll alta" id="tabla-detalle"></div>
+    <div class="mas"><button type="button" class="btn-sec" id="btn-mas" hidden>Mostrar más</button></div>
   </section>
 </main>
+
+<script src="omisiones.js"></script>
 </body>
 </html>

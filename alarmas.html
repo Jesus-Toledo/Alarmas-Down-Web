@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<header class="portal-barra"><div class="portal-barra-in"><a class="marca" href="/"><i>N</i>Portal NOC</a></div></header>
 
 <div class="app">
 
@@ -18,16 +19,22 @@
         <button id="tab-nr" role="tab" type="button">Not responding</button>
       </div>
       <h1 id="titulo"></h1>
-      <p class="sub" id="subtitulo"></p>
+      <p class="sub" id="subtitulo" hidden></p>
     </div>
     <div class="top-der">
       <div class="chip-info">
-        <span class="punto" aria-hidden="true"></span>
+        <span class="punto" id="punto-datos" aria-hidden="true"></span>
         <div>
-          <span class="chip-label">Fuente de datos</span>
+          <span class="chip-label" id="datos-label">Fuente de datos</span>
           <span class="chip-valor" id="fuente"></span>
         </div>
         <button type="button" class="btn-mini" id="btn-recargar" title="Volver a leer el Excel">Recargar</button>
+      </div>
+      <div class="chip-info" id="regla" hidden>
+        <div>
+          <span class="chip-label">Regla de ticket</span>
+          <span class="chip-valor" id="regla-valor"></span>
+        </div>
       </div>
       <div class="chip-info">
         <div>
@@ -48,8 +55,10 @@
         <h2>Equipos con más caídas</h2>
         <div class="filtros" id="filtros">
           <button type="button" data-f="todos" class="activo">Todos</button>
-          <button type="button" data-f="sin">Sin ticket</button>
+          <button type="button" data-f="req">Requieren ticket</button>
+          <button type="button" data-f="casi">Por cumplir</button>
           <button type="button" data-f="con">Con ticket</button>
+          <button type="button" data-f="seg">Siguen cayendo</button>
         </div>
       </div>
       <input id="buscar" class="buscar" type="search" placeholder="Buscar por nombre o IP" aria-label="Buscar por nombre o IP">

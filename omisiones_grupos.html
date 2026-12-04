@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omisiones por grupo · Portal NOC</title>
+<link rel="stylesheet" href="inicio.css">
+<link rel="stylesheet" href="omisiones.css">
+</head>
+<body>
+<header class="barra"><div class="barra-in ancho"><a class="marca" href="/"><i>N</i>Portal NOC</a></div></header>
+
+<main class="ancho">
+  <nav class="pestanas" aria-label="Secciones del reporte">
+    <a href="omisiones.html">General</a>
+    <a href="omisiones_grupos.html" class="act" aria-current="page">Por grupo</a>
+  </nav>
+
+  <div class="cab">
+    <div class="cab-txt">
+      <a class="volver" href="/">&larr; Inicio</a>
+      <h1>Cumplimiento y control de omisiones por grupo</h1>
+      <p class="sub" id="subtitulo">Leyendo datos…</p>
+    </div>
+    <div class="cab-der">
+      <label class="chip"><span class="chip-label">Grupo</span>
+        <select id="sel-grupo" aria-label="Grupo"><option value="">Todos</option></select>
+      </label>
+      <label class="chip"><span class="chip-label">Mes</span>
+        <select id="sel-mes" aria-label="Mes"><option value="">Todos</option></select>
+      </label>
+      <button type="button" class="btn-sec" id="btn-recargar" title="Volver a leer el archivo">Recargar</button>
+    </div>
+  </div>
+
+  <div class="aviso" id="aviso" role="status" hidden></div>
+  <section class="kpis" id="kpis" aria-label="Indicadores"></section>
+
+  <div class="fila-rk">
+    <section class="tarjeta" aria-labelledby="t-rank">
+      <h2 id="t-rank">Cumplimiento por grupo</h2>
+      <p class="nota">De mayor a menor · la línea negra es el promedio del NOC · clic en un grupo para resaltarlo</p>
+      <div id="ranking"></div>
+    </section>
+    <section class="tarjeta" aria-labelledby="t-campos">
+      <h2 id="t-campos">¿Qué campo se omite más?</h2>
+      <p class="nota" id="nota-campos"></p>
+      <div id="tabla-campos"></div>
+    </section>
+  </div>
+
+  <section class="tarjeta" aria-labelledby="t-evo">
+    <h2 id="t-evo">Evolución mensual del cumplimiento</h2>
+    <p class="nota">Cada grupo contra el promedio del NOC · más alto es mejor · muestra todos los meses</p>
+    <div class="leyenda"><span><i class="ref"></i>Promedio NOC</span></div>
+    <div id="mini-grupos" class="mini"></div>
+    <p class="nota pie-nota" id="nota-sin-grupo"></p>
+  </section>
+</main>
+
+<script src="omisiones_grupos.js"></script>
+</body>
+</html>

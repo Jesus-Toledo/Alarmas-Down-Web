@@ -24,6 +24,8 @@ from collections import Counter, defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import omisiones
+
 CARPETA = os.path.dirname(os.path.abspath(__file__))
 CARPETA_DATOS = os.path.join(CARPETA, 'datos')
 PUERTO_BASE = 8765
@@ -39,6 +41,9 @@ COLUMNAS = {
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
          'septiembre', 'octubre', 'noviembre', 'diciembre']
 MAX_PUERTOS = 15
+# Regla para levantar ticket: caídas repetitivas y abundantes en los últimos días
+DIAS_REGLA = 5        # días seguidos, terminando en el último día con datos
+UMBRAL_DIA = 75       # caídas mínimas por día en cada uno de esos días
 MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 MESES_RETENCION = 3   # se conservan solo los últimos 3 meses; lo anterior se descarta y se borra del Excel
 MAX_RESPALDOS = 2     # copias de seguridad que se guardan en datos\respaldo
@@ -54,6 +59,10 @@ ARCHIVOS_WEB = {
     '/alarmas.html': ('alarmas.html', 'text/html; charset=utf-8'),
     '/omisiones.html': ('omisiones.html', 'text/html; charset=utf-8'),
     '/inicio.css': ('inicio.css', 'text/css; charset=utf-8'),
+    '/omisiones.css': ('omisiones.css', 'text/css; charset=utf-8'),
+    '/omisiones.js': ('omisiones.js', 'application/javascript; charset=utf-8'),
+    '/omisiones_grupos.html': ('omisiones_grupos.html', 'text/html; charset=utf-8'),
+    '/omisiones_grupos.js': ('omisiones_grupos.js', 'application/javascript; charset=utf-8'),
     '/app.js': ('app.js', 'application/javascript; charset=utf-8'),
     '/data.js': ('data.js', 'application/javascript; charset=utf-8'),
     '/plantillas.js': ('plantillas.js', 'application/javascript; charset=utf-8'),
@@ -437,11 +446,32 @@ def _etq(d, varios_meses):
     return '%d %s' % (d.day, MESES_CORTOS[d.month - 1]) if varios_meses else d.day
 
 
+def _rachas(info):
+    """Días seguidos (hasta el último día con datos) en que cada equipo llegó al umbral de caídas."""
+    por_eq = defaultdict(Counter)
+    for equipos in info['meses'].values():
+        for clave, e in equipos.items():
+            por_eq[clave].update(e['dias'])
+    fechas = [d for c in por_eq.values() for d in c]
+    if not fechas:
+        return {}, None
+    ultimo = max(fechas)
+    res = {}
+    for clave, c in por_eq.items():
+        n, d = 0, ultimo
+        while c.get(d, 0) >= UMBRAL_DIA:
+            n += 1
+            d -= dt.timedelta(days=1)
+        res[clave] = n
+    return res, ultimo
+
+
 def _construir_resumen(agg, tickets=None):
     """Lista de meses con sus equipos (sin el detalle pesado)."""
     salida = {}
     for tipo, info in agg.items():
         lista = []
+        rachas, ult_dia = _rachas(info)
         for (anio, mes), equipos in sorted(info['meses'].items()):
             fechas = [d for e in equipos.values() for d in e['dias']]
             primero, ultimo = min(fechas), max(fechas)
@@ -451,7 +481,7 @@ def _construir_resumen(agg, tickets=None):
             for (nombre, ip), e in equipos.items():
                 vig, pre = _ticket_de(tickets, tipo, nombre)
                 filas.append({'id': nombre + '|' + ip, 'nombre': nombre, 'ip': ip, 'total': e['total'],
-                              'ticket': vig, 'previo': pre})
+                              'ticket': vig, 'previo': pre, 'racha': rachas.get((nombre, ip), 0)})
             filas.sort(key=lambda x: (-x['total'], x['nombre']))
             lista.append({
                 'clave': '%04d-%02d' % (anio, mes),
@@ -473,13 +503,14 @@ def _construir_resumen(agg, tickets=None):
             for (nombre, ip), total in todos.items():
                 vig, pre = _ticket_de(tickets, tipo, nombre)
                 filas.append({'id': nombre + '|' + ip, 'nombre': nombre, 'ip': ip, 'total': total,
-                              'ticket': vig, 'previo': pre})
+                              'ticket': vig, 'previo': pre, 'racha': rachas.get((nombre, ip), 0)})
             filas.sort(key=lambda x: (-x['total'], x['nombre']))
             claves = sorted(info['meses'])
             etq = 'Todos los meses (%s – %s)' % (MESES_CORTOS[claves[0][1] - 1], MESES_CORTOS[claves[-1][1] - 1])
             lista.insert(0, {'clave': 'todos', 'etiqueta': etq, 'dias': dias_t,
                              'total': sum(x['total'] for x in filas), 'equipos': filas})
-        salida[tipo] = {'meses': lista, 'filas': info.get('filas', 0), 'omitidas': info.get('omitidas', 0)}
+        salida[tipo] = {'meses': lista, 'filas': info.get('filas', 0), 'omitidas': info.get('omitidas', 0),
+                        'regla': {'dias': DIAS_REGLA, 'umbral': UMBRAL_DIA, 'ultimo': ult_dia.isoformat() if ult_dia else None}}
         if info.get('error'):
             salida[tipo]['error'] = info['error']
     return salida
@@ -518,6 +549,8 @@ def _detalle(agg, tipo, clave_mes, eq_id):
     lista = [primero + dt.timedelta(days=i) for i in range((ultimo - primero).days + 1)]
 
     diario = [e['dias'].get(d, 0) for d in lista]
+    activos = {d for g in grupos for x in g.values() for d, n in x['dias'].items() if n > 0}
+    sin_datos = [d not in activos for d in lista]   # días en los que ningún equipo tuvo caídas (no hay registro)
     matriz = [[e['hm'].get((d, h), 0) for d in lista] for h in range(24)]
 
     semanas = Counter()
@@ -535,6 +568,7 @@ def _detalle(agg, tipo, clave_mes, eq_id):
     return {
         'dias': [_etq(d, varios) for d in lista],
         'diario': diario,
+        'sin_datos': sin_datos,
         'matriz': matriz,
         'semanas': sem,
         'puertos': puertos,
@@ -607,6 +641,26 @@ def cargar(forzar=False):
 # ----------------------------------------------------------------------------
 # Servidor HTTP
 # ----------------------------------------------------------------------------
+_omi = {'ruta': None, 'mtime': None, 'datos': None}
+
+
+def cargar_omisiones(forzar=False):
+    ruta = omisiones.buscar_archivo(CARPETA_DATOS)
+    if not ruta:
+        return {'error': 'No encontré el archivo de incidencias. Guarda un .csv que empiece con "Llenado" en la carpeta datos.'}
+    try:
+        mtime = os.path.getmtime(ruta)
+        if forzar or _omi['ruta'] != ruta or _omi['mtime'] != mtime:
+            d = omisiones.leer(ruta)
+            d.update(archivo=os.path.basename(ruta), leido=dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+            _omi.update(ruta=ruta, mtime=mtime, datos=d)
+        return _omi['datos']
+    except PermissionError:
+        return {'error': 'No pude abrir el archivo de incidencias; cierra el programa que lo tiene abierto y pulsa Recargar.'}
+    except Exception as ex:  # noqa: BLE001
+        return {'error': 'No pude leer el archivo de incidencias: %s' % ex}
+
+
 class Manejador(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # silencioso
         pass
@@ -634,6 +688,8 @@ class Manejador(BaseHTTPRequestHandler):
                 'depuracion': _estado['depuracion'],
                 'datos': _estado['resumen'],
             })
+        if u.path == '/api/omisiones':
+            return self._json(cargar_omisiones(forzar=q.get('forzar', ['0'])[0] == '1'))
         if u.path == '/api/equipo':
             cargar()
             if not _estado['agg']:

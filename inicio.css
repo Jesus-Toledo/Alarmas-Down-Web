@@ -25,7 +25,7 @@ main { flex: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: 24px 32
 .mod-ico { width: 48px; height: 48px; border-radius: 4px; background: var(--azul-claro); display: flex; align-items: center; justify-content: center; }
 .mod-ambar .mod-ico { background: var(--ambar-fondo); }
 .estado { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 3px; color: #1B6B5A; background: #DDF3EC; }
-.mod-ambar .estado { color: var(--ambar-texto); background: var(--ambar-fondo); }
+
 .mod h2 { margin: 0 0 8px; font-size: 22px; }
 .mod p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--suave); }
 .etiquetas { display: flex; flex-wrap: wrap; gap: 8px; }

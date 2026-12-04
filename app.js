@@ -17,7 +17,7 @@
   var AMBAR = '#F9B641';
 
   var modelo = null;   // { modo: 'excel' | 'ejemplo', archivo, leido, tickets, tipos: { down, nr } }
-  var estado = { tipo: 'down', filtro: 'todos', busqueda: '', mes: { down: 0, nr: 0 }, sel: { down: null, nr: null }, puerto: 0, manual: {} };
+  var estado = { verTodos: {}, tipo: 'down', filtro: 'todos', busqueda: '', mes: { down: 0, nr: 0 }, sel: { down: null, nr: null }, puerto: 0, manual: {} };
   var tokenDetalle = 0;
 
   /* ---------- utilidades ---------- */
@@ -98,6 +98,7 @@
       var info = j.datos[t] || { meses: [] };
       m.tipos[t] = {
         error: info.error,
+        regla: info.regla || null,
         ticketsCreados: null,
         meses: (info.meses || []).map(function (mes) {
           
@@ -186,11 +187,26 @@
   }
 
   /* ---------- tickets ---------- */
+  var MES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function fechaCorta(iso) { var p = String(iso).split('-'); return Number(p[2]) + ' ' + MES_C[Number(p[1]) - 1]; }
+  function diasDesde(iso) {
+    var p = String(iso).split('-'); if (p.length < 3) return null;
+    var f = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])), h = new Date();
+    h = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+    return Math.max(0, Math.round((h - f) / 86400000));
+  }
+  function edadTicket(eq) { var n = eq.ticket && eq.ticket.fecha ? diasDesde(eq.ticket.fecha) : null; return n === null ? '' : ' · ' + n + ' d'; }
+
   function badge(eq) {
     if (!modelo.tickets) return null;
-    if (!eq.ticket) return { cls: 'rojo', txt: 'Sin ticket', previo: eq.previo || null };
+    var reg = estadoRegla(eq);
+    if (!eq.ticket) {
+      if (reg === 'req') return { cls: 'rojo', txt: 'Levantar ticket', previo: eq.previo || null };
+      if (reg === 'casi') return { cls: 'ambar', txt: 'Falta 1 día', previo: eq.previo || null };
+      return null;
+    }
     var cls = eq.ticket.estado === 'Asignado' ? 'morado' : 'verde';
-    var txt = eq.ticket.id ? '#' + eq.ticket.id + ' · ' + eq.ticket.estado : 'Con ticket';
+    var txt = eq.ticket.id ? '#' + eq.ticket.id + edadTicket(eq) : 'Con ticket';
     if (eq.ticket.n > 1) txt += ' (+' + (eq.ticket.n - 1) + ')';
     return { cls: cls, txt: txt };
   }
@@ -349,39 +365,46 @@
       y += hb + 14;
     }
 
-    var semVals = d.semanas.map(function (s) { return s.valor; });
-
-    // Gráfica de líneas a todo el ancho
-    o += txt(24, y + 14, 'Caídas por día', 14, '#14202B', 700);
-    o += lineChart(d.diario, d.dias, 24, y + 28, 952, 220);
-    y += 28 + 220 + 28;
-
-    if (copia) {
-      var c0 = Math.max(0, Math.min(opts.c0, d.dias.length - N_COLS));
-      var r0 = Math.max(0, Math.min(opts.r0, 24 - N_ROWS));
-      var nv = Math.min(N_COLS, d.dias.length);
-      // Izquierda: tabla fecha x hora (ventana visible)
-      o += txt(24, y + 14, 'Cuándo caen · fecha × hora', 14, '#14202B', 700);
-      o += txt(476, y + 14, 'Fechas ' + d.dias[c0] + ' al ' + d.dias[c0 + nv - 1] + ' · horas ' + r0 + ' a ' + (r0 + N_ROWS - 1), 11, '#5B6773', null, 'end');
-      var hv = heatVentana(d.matriz, d.dias, 24, y + 26, c0, r0);
-      o += hv.svg;
-      // Derecha: caídas por semana
-      o += txt(520, y + 14, 'Caídas por semana', 14, '#14202B', 700);
-      var smax = Math.max.apply(null, semVals.concat([1]));
-      d.semanas.forEach(function (s, i) {
-        var ry = y + 34 + i * 40;
-        o += txt(520, ry + 15, s.label, 12, '#5B6773');
-        o += '<rect x="574" y="' + ry + '" width="316" height="20" rx="2" fill="#EEF1F5"/>';
-        o += '<rect x="574" y="' + ry + '" width="' + Math.max(2, 316 * s.valor / smax).toFixed(1) + '" height="20" rx="2" fill="' + (s.valor === smax ? AMBAR : '#92C4CE') + '"/>';
-        o += txt(976, ry + 15, fmt(s.valor), 12, '#14202B', 700, 'end');
-      });
-      y += Math.max(26 + hv.h, 34 + d.semanas.length * 40) + 24;
-    } else {
-      y -= 12;
+    // Dos gráficas lado a lado: caídas por día (10 más recientes) y promedio por hora
+    var n = d.diario.length, k = Math.min(10, n), v = d.diario.slice(n - k), dl = d.dias.slice(n - k);
+    var CW = 580, X0 = 24, ytop = y + 52, bot = ytop + 180;
+    o += txt(X0, y + 14, 'Caídas por día', 14, '#14202B', 700);
+    var umbI = info().regla ? info().regla.umbral : null;
+    o += txt(X0, y + 33, 'Últimos ' + k + ' días' + (umbI !== null ? ' · en rojo los días con ' + umbI + ' o más caídas' : ''), 11, '#5B6773');
+    var mxd = Math.max.apply(null, v.concat([1, umbI || 0])) * 1.12;
+    var Yd = function (x) { return ytop + (bot - ytop) * (1 - x / mxd); };
+    var slot = CW / k, bw = Math.min(40, slot * 0.7);
+    [0.25, 0.5, 0.75, 1].forEach(function (f) {
+      var gy = Yd(mxd * f / 1.12 * 1.0);
+      o += '<line x1="' + X0 + '" x2="' + (X0 + CW) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="#EEF1F5"/>';
+    });
+    v.forEach(function (x, i) {
+      var cx = X0 + slot * (i + 0.5), ult = umbI !== null ? x >= umbI : i === k - 1, yy = Yd(x);
+      o += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, bot - yy).toFixed(1) + '" rx="3" fill="' + (ult ? '#D9603B' : AZUL) + '"/>';
+      o += txt(cx, yy - 6, fmt(x), 13, '#14202B', 700, 'middle');
+      o += txt(cx, bot + 18, lbl(dl[i]).replace(/^Día /, ''), 11, i === k - 1 ? '#14202B' : '#5B6773', i === k - 1 ? 700 : null, 'middle');
+    });
+    if (umbI !== null) {
+      o += '<line x1="' + X0 + '" x2="' + (X0 + CW) + '" y1="' + Yd(umbI).toFixed(1) + '" y2="' + Yd(umbI).toFixed(1) + '" stroke="#D9603B" stroke-width="1.5" stroke-dasharray="6 4"/>';
     }
+    o += '<line x1="' + X0 + '" x2="' + (X0 + CW) + '" y1="' + bot + '" y2="' + bot + '" stroke="#C9D2DC"/>';
+
+    var HX = 650, HW = 326;
+    var horas = d.matriz.map(function (r) { return r.reduce(function (a, b2) { return a + b2; }, 0); });
+    var mxh = Math.max.apply(null, horas.concat([0.0001])), hs = HW / 24;
+    o += txt(HX, y + 14, '¿A qué hora caen?', 14, '#14202B', 700);
+    o += txt(HX, y + 33, 'Horas con más caídas', 11, '#5B6773');
+    horas.forEach(function (x, i) {
+      var h = (bot - ytop) * x / mxh, pico = x > 0 && x >= mxh * 0.85;
+      o += '<rect x="' + (HX + i * hs + 1).toFixed(1) + '" y="' + (bot - h).toFixed(1) + '" width="' + (hs - 2.5).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="2" fill="' + (pico ? AMBAR : '#B5D8DF') + '"/>';
+      if (pico) o += txt(HX + i * hs + hs / 2 - 0.5, bot - h - 5, fmt(x), 10, '#8A5A00', 700, 'middle');
+      if (i % 3 === 0) o += txt(HX + i * hs + hs / 2, bot + 18, i + ' h', 11, '#5B6773', null, 'middle');
+    });
+    o += '<line x1="' + HX + '" x2="' + (HX + HW) + '" y1="' + bot + '" y2="' + bot + '" stroke="#C9D2DC"/>';
+    y = bot + 34;
 
     var H = y;
-    var borde = copia
+    var borde = true
       ? '<rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1) + '" rx="6" fill="none" stroke="#C9D2DC"/>'
       : '';
     return {
@@ -394,13 +417,20 @@
   /* ---------- render ---------- */
   function renderEncabezado() {
     $('#titulo').textContent = TITULOS[estado.tipo];
-    if (modelo.modo === 'excel') {
-      $('#subtitulo').textContent = 'Datos de ' + modelo.archivo + (modelo.leido ? ' · leído el ' + modelo.leido : '');
-      $('#fuente').textContent = modelo.archivo;
+    $('#subtitulo').textContent = '';
+    var rg = info().regla, punto = $('#punto-datos'), fe = $('#fuente');
+    if (modelo.modo === 'excel' && rg && rg.ultimo) {
+      var viejo = diasDesde(rg.ultimo);
+      fe.textContent = fechaCorta(rg.ultimo) + (viejo > 1 ? ' · hace ' + viejo + ' días' : '');
+      fe.title = modelo.archivo + (modelo.leido ? ' · leído el ' + modelo.leido : '');
+      punto.className = 'punto' + (viejo > 1 ? ' viejo' : '');
+      $('#datos-label').textContent = viejo > 1 ? 'Datos atrasados al' : 'Datos al';
     } else {
-      $('#subtitulo').textContent = 'Datos de ejemplo · nombres, IP y totales tomados de tus reportes de Power BI';
-      $('#fuente').textContent = 'Datos de ejemplo';
+      fe.textContent = modelo.modo === 'excel' ? modelo.archivo : 'Datos de ejemplo';
+      $('#datos-label').textContent = 'Fuente de datos';
     }
+    $('#regla').hidden = !rg;
+    if (rg) $('#regla-valor').textContent = rg.dias + ' días × ' + rg.umbral + ' al día';
     var meses = info().meses;
     var cont = $('#mes');
     if (meses.length > 1) {
@@ -417,30 +447,77 @@
     $('#filtros').hidden = !modelo.tickets;
   }
 
-  function kpi(label, valor, color, extra, sub) {
-    return '<div class="kpi ' + extra + '"><span class="kpi-label">' + label + '</span><span class="kpi-valor ' + color + '">' + valor + '</span>' +
-      (sub ? '<span class="kpi-sub">' + sub + '</span>' : '') + '</div>';
+  function kpi(label, valor, color, extra, sub, filtro) {
+    var cuerpo = '<span class="kpi-label">' + label + '</span><span class="kpi-valor ' + color + '">' + valor + '</span>' +
+      (sub ? '<span class="kpi-sub">' + sub + '</span>' : '');
+    if (!filtro) return '<div class="kpi ' + extra + '">' + cuerpo + '</div>';
+    return '<button type="button" class="kpi click ' + extra + (estado.filtro === filtro ? ' activo' : '') + '" data-kf="' + filtro + '" aria-pressed="' + (estado.filtro === filtro) + '" title="Clic para ver estos equipos en la lista">' + cuerpo + '</button>';
+  }
+
+  function coincideFiltro(eq, f) {
+    var reg = estadoRegla(eq);
+    if (f === 'req') return reg === 'req' && !eq.ticket;
+    if (f === 'casi') return reg === 'casi' && !eq.ticket;
+    if (f === 'con') return !!eq.ticket;
+    if (f === 'seg') return reg === 'req' && !!eq.ticket;
+    return true;
+  }
+
+  function aplicarFiltro(f) {
+    estado.filtro = f;
+    var bs = $('#filtros').querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) bs[i].className = bs[i].getAttribute('data-f') === f ? 'activo' : '';
+    // si el equipo seleccionado ya no está en la lista, se selecciona el primero que sí
+    var mes = mesActual(), cambio = false;
+    if (mes) {
+      var lista = mes.equipos.filter(function (e) { return coincideFiltro(e, f); });
+      var actual = estado.sel[estado.tipo];
+      if (lista.length && !lista.some(function (e) { return e.id === actual; })) { estado.sel[estado.tipo] = lista[0].id; cambio = true; }
+    }
+    renderKpis();
+    renderLista();
+    if (cambio) renderDetalle();
+  }
+
+  /* Regla de ticket: N días seguidos con al menos X caídas por día (la define servidor.py) */
+  function estadoRegla(eq) {
+    var rg = info().regla;
+    if (!rg || eq.racha === undefined) return 'ninguno';
+    if (eq.racha >= rg.dias) return 'req';
+    if (eq.racha === rg.dias - 1) return 'casi';
+    return 'ninguno';
   }
 
   function renderKpis() {
-    var mes = mesActual();
-    var n = mes ? mes.equipos.length : 0;
-    var alarmas = mes ? mes.total || sum(mes.equipos.map(function (e) { return e.total; })) : 0;
-    if (modelo.tickets) {
-      var con = mes.equipos.filter(function (e) { return e.ticket; }).length;
-      var it = modelo.infoTickets;
-      $('#kpis').innerHTML =
-        kpi('Equipos con caídas', fmt(n), '', '', '') +
-        kpi('Alarmas en el periodo', fmt(alarmas), '', '', mes ? esc(rangoDias(mes.dias)) : '') +
-        kpi('Con ticket', fmt(con), 'verde', '', 'Abierto, asignado o en proceso') +
-        kpi('Sin ticket (por atender)', fmt(n - con), 'naranja', 'alerta', it ? 'Tickets leídos: ' + fmt(it.total) : '');
-    } else {
-      $('#kpis').innerHTML =
-        kpi('Equipos con caídas', fmt(n), '', '', '') +
-        kpi('Alarmas en el periodo', fmt(alarmas), 'verde', '', mes ? esc(rangoDias(mes.dias)) : '') +
-        kpi('Con ticket', '—', '', '', 'Falta puertos_down.csv en la carpeta datos') +
-        kpi('Sin ticket', '—', '', '', '');
+    var mes = mesActual(), rg = info().regla;
+    if (!mes) { $('#kpis').innerHTML = ''; return; }
+    var n = mes.equipos.length;
+    var alarmas = mes.total || sum(mes.equipos.map(function (e) { return e.total; }));
+    if (!rg) {
+      $('#kpis').innerHTML = kpi('Equipos con caídas', fmt(n), '', '', '') + kpi('Alarmas en el periodo', fmt(alarmas), 'verde', '', esc(rangoDias(mes.dias)));
+      return;
     }
+    var req = mes.equipos.filter(function (e) { return coincideFiltro(e, 'req'); });
+    var casi = mes.equipos.filter(function (e) { return coincideFiltro(e, 'casi'); });
+    var html = kpi('Requieren ticket', fmt(req.length), req.length ? 'naranja' : 'verde', 'alerta', '', 'req') +
+      kpi('Por cumplir', fmt(casi.length), casi.length ? 'naranja' : '', '', '', 'casi');
+    if (modelo.tickets) {
+      var con = mes.equipos.filter(function (e) { return e.ticket; });
+      var seg = con.filter(function (e) { return estadoRegla(e) === 'req'; }).length;
+      html += kpi('Con ticket', fmt(con.length), 'verde', '', '', 'con') +
+        kpi('Con ticket y siguen cayendo', fmt(seg), seg ? 'naranja' : '', '', '', 'seg');
+    } else {
+      html += kpi('Con ticket', '—', '', '', '') + kpi('Con ticket y siguen cayendo', '—', '', '', '');
+    }
+    $('#kpis').innerHTML = html.replace(/<div class="kpi alerta">/, '<div class="kpi alerta">');
+  }
+
+  function filaEquipo(eq, max) {
+    var b = badge(eq);
+    return '<button type="button" class="fila' + (eq.id === estado.sel[estado.tipo] ? ' sel' : '') + '" data-id="' + esc(eq.id) + '">' +
+      '<div class="fila-top"><div class="fila-nombre"><span class="nombre">' + esc(eq.nombre) + '</span><span class="ip">' + esc(eq.ip) + '</span></div>' +
+      '<div class="fila-der"><span class="total">' + fmt(eq.total) + '</span>' + (b ? '<span class="badge ' + b.cls + '"' + (eq.ticket ? ' title="' + esc(eq.ticket.estado) + '"' : '') + '>' + esc(b.txt) + '</span>' : '') + '</div></div>' +
+      '<div class="barra"><span style="width:' + Math.max(1, Math.round(eq.total / max * 100)) + '%"></span></div></button>';
   }
 
   function renderLista() {
@@ -448,30 +525,46 @@
     if (!mes) { $('#lista').innerHTML = '<div class="vacio">No hay datos para este reporte.</div>'; $('#nota-lista').textContent = ''; return; }
     var max = mes.equipos.length ? mes.equipos[0].total : 1;
     var q = estado.busqueda.trim().toLowerCase();
-    var html = '', coinciden = 0, mostrados = 0;
-    mes.equipos.forEach(function (eq) {
-      if (estado.filtro === 'sin' && eq.ticket) return;
-      if (estado.filtro === 'con' && !eq.ticket) return;
-      if (q && eq.nombre.toLowerCase().indexOf(q) < 0 && eq.ip.toLowerCase().indexOf(q) < 0) return;
-      coinciden++;
-      if (mostrados >= MAX_LISTA) return;
-      mostrados++;
-      var b = badge(eq);
-      html += '<button type="button" class="fila' + (eq.id === estado.sel[estado.tipo] ? ' sel' : '') + '" data-id="' + esc(eq.id) + '">' +
-        '<div class="fila-top"><div class="fila-nombre"><span class="nombre">' + esc(eq.nombre) + '</span><span class="ip">' + esc(eq.ip) + '</span></div>' +
-        '<div class="fila-der"><span class="total">' + fmt(eq.total) + '</span>' + (b ? '<span class="badge ' + b.cls + '">' + esc(b.txt) + '</span>' : '') + '</div></div>' +
-        '<div class="barra"><span style="width:' + Math.max(1, Math.round(eq.total / max * 100)) + '%"></span></div></button>';
+    var visibles = mes.equipos.filter(function (eq) {
+      if (!coincideFiltro(eq, estado.filtro)) return false;
+      return !(q && eq.nombre.toLowerCase().indexOf(q) < 0 && eq.ip.toLowerCase().indexOf(q) < 0);
+    });
+    // Con "Todos" la lista se agrupa por prioridad; con cualquier otro filtro va en un solo bloque
+    var grupos = [];
+    if (estado.filtro === 'todos' && info().regla && modelo.tickets) {
+      var defs = [['req', 'Requieren ticket', '#D9603B'], ['casi', 'Por cumplir', '#F9B641'], ['seg', 'Con ticket · siguen cayendo', '#8895A3'], ['resto', 'Demás equipos', '#C9D2DC']];
+      defs.forEach(function (d) {
+        var l = visibles.filter(function (e) {
+          if (d[0] === 'resto') return !coincideFiltro(e, 'req') && !coincideFiltro(e, 'casi') && !coincideFiltro(e, 'seg');
+          return coincideFiltro(e, d[0]);
+        });
+        if (l.length) grupos.push({ titulo: d[1], color: d[2], lista: l });
+      });
+    } else {
+      grupos.push({ titulo: '', lista: visibles });
+    }
+    var html = '', mostrados = 0;
+    grupos.forEach(function (g) {
+      var parte = '';
+      g.lista.forEach(function (eq) {
+        if (mostrados >= MAX_LISTA) return;
+        mostrados++;
+        parte += filaEquipo(eq, max);
+      });
+      if (!parte) return;
+      html += (g.titulo ? '<div class="grupo-lista"><i style="background:' + g.color + '"></i>' + esc(g.titulo) + ' <span>' + fmt(g.lista.length) + '</span></div>' : '') + parte;
     });
     $('#lista').innerHTML = html || '<div class="vacio">No hay equipos con ese filtro.</div>';
-    $('#nota-lista').textContent = coinciden > mostrados
-      ? 'Mostrando los primeros ' + mostrados + ' de ' + fmt(coinciden) + ' equipos · usa el buscador para encontrar otros'
-      : 'Mostrando ' + mostrados + ' de ' + fmt(mes.equipos.length) + ' equipos';
+    $('#nota-lista').textContent = visibles.length > mostrados
+      ? 'Mostrando los primeros ' + mostrados + ' de ' + fmt(visibles.length) + ' equipos · usa el buscador para encontrar otros' : '';
   }
 
   function habilitarAcciones(si) {
     $('#btn-homologar').disabled = !si;
     $('#btn-grafico').disabled = !si;
   }
+
+  var posDetalle = {};
 
   function renderDetalle() {
     var eq = eqSel();
@@ -490,35 +583,88 @@
     });
   }
 
+  /* Caídas por día: barras, el último día en rojo y el promedio en línea punteada */
+  function graficaDias(d) {
+    var v = d.diario, n = v.length, sin = d.sin_datos || [];
+    var W = 60 * Math.max(n, 10), H = 230, L = 8, R = 52, T = 26, B = 28;
+    var base = H - B, slot = (W - L - R) / n, bw = Math.min(48, slot * 0.72);
+    var rgd = info().regla, umb = rgd ? rgd.umbral : null;
+    var mx = Math.max.apply(null, v.concat([1, umb || 0])), paso = mx > 400 ? 100 : (mx > 160 ? 50 : (mx > 60 ? 20 : 10));
+    mx = Math.ceil(mx / paso) * paso;
+    function Y(x) { return T + (base - T) * (1 - x / mx); }
+    var o = '';
+    for (var t = 0; t <= mx; t += paso) {
+      o += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(t).toFixed(1) + '" y2="' + Y(t).toFixed(1) + '" stroke="#EEF1F5"/>';
+    }
+    if (umb !== null) {
+      o += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(umb).toFixed(1) + '" y2="' + Y(umb).toFixed(1) + '" stroke="#D9603B" stroke-width="1.5" stroke-dasharray="6 4"/>';
+      o += '<text x="' + (W - R + 6) + '" y="' + (Y(umb) + 4).toFixed(1) + '" font-size="12" font-weight="700" fill="#D9603B">' + umb + '</text>';
+    }
+    var ult = -1;
+    for (var k = n - 1; k >= 0; k--) { if (!sin[k]) { ult = k; break; } }
+    v.forEach(function (x, i) {
+      var cx = L + slot * (i + 0.5), es = i === ult;
+      if (sin[i]) {
+        o += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (base - 18) + '" width="' + bw.toFixed(1) + '" height="18" rx="3" fill="#F4F6F9" stroke="#C9D2DC" stroke-dasharray="3 3"/>';
+        if (bw >= 40) o += '<text x="' + cx.toFixed(1) + '" y="' + (base - 6) + '" font-size="9" fill="#8895A3" text-anchor="middle">sin registro</text>';
+      } else {
+        var y = Y(x);
+        o += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, base - y).toFixed(1) + '" rx="3" fill="' + ((umb !== null ? x >= umb : es) ? '#D9603B' : '#267D8F') + '"><title>' + esc(lbl(d.dias[i])) + ': ' + fmt(x) + ' caídas</title></rect>';
+        if (bw >= 22 || es) o += '<text x="' + cx.toFixed(1) + '" y="' + (y - 6).toFixed(1) + '" font-size="12" font-weight="700" text-anchor="middle" fill="#14202B">' + fmt(x) + '</text>';
+      }
+      {
+        var et = typeof d.dias[i] === 'string' ? d.dias[i] : String(d.dias[i]);
+        o += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" font-size="11" fill="' + (es ? '#14202B' : '#5B6773') + '" font-weight="' + (es ? 700 : 400) + '" text-anchor="middle">' + esc(et) + '</text>';
+      }
+    });
+    return '<div class="dia-scroll"><div style="width:' + (n > 10 ? n * 10 : 100) + '%"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Caídas por día" font-family="Segoe UI, Arial, sans-serif">' + o + '</svg></div></div>';
+  }
+
+  /* Caídas por hora (suma de todos los días): en amarillo las horas con más caídas */
+  function graficaHoras(d) {
+    var h = d.matriz.map(function (r) { return r.reduce(function (a, b) { return a + b; }, 0); });
+    var mx = Math.max.apply(null, h.concat([1]));
+    var W = 900, H = 200, L = 4, T = 26, B = 28, base = H - B, slot = (W - L - 4) / 24, bw = slot - 3;
+    var o = '';
+    h.forEach(function (x, i) {
+      var pico = x > 0 && x >= mx * 0.85, alto = Math.max(x > 0 ? 2 : 0, (base - T) * x / mx), cx = L + slot * (i + 0.5);
+      o += '<rect x="' + (cx - bw / 2).toFixed(1) + '" y="' + (base - alto).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + alto.toFixed(1) + '" rx="2" fill="' + (pico ? '#F9B641' : '#B5D8DF') + '"><title>' + i + ':00 h · ' + fmt(x) + ' caídas</title></rect>';
+      if (pico) o += '<text x="' + cx.toFixed(1) + '" y="' + (base - alto - 5).toFixed(1) + '" font-size="' + (W > 400 ? 12 : 10) + '" font-weight="700" text-anchor="middle" fill="#8A5A00">' + fmt(x) + '</text>';
+      if (i % 3 === 0) o += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" font-size="' + (W > 400 ? 12 : 10) + '" fill="#5B6773" text-anchor="middle">' + i + ' h</text>';
+    });
+    o += '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + base + '" y2="' + base + '" stroke="#C9D2DC"/>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Caídas por hora" font-family="Segoe UI, Arial, sans-serif">' + o + '</svg>';
+  }
+
   function pintarDetalle(eq) {
     var d = eq._d, b = badge(eq);
-    var semVals = d.semanas.map(function (s) { return s.valor; });
-    var smax = Math.max.apply(null, semVals.concat([1]));
 
-    var html = '<div class="det-head"><div><span class="pequeno">Equipo seleccionado</span><div class="det-nombre">' + esc(eq.nombre) + '</div>' +
-      '<div class="det-info">' + esc(eq.ip) + ' · ' + fmt(eq.total) + ' caídas en el periodo' +
-      (b && b.previo ? ' · último ticket #' + esc(b.previo.id) + ' ' + esc(b.previo.estado.toLowerCase()) + ' (' + esc(b.previo.fecha) + ')' : '') + '</div></div>' +
-      (b ? '<span class="badge ' + b.cls + '">' + esc(b.txt) + '</span>' : '') + '</div>';
+    var html = '<div class="det-head"><div><div class="det-nombre">' + esc(eq.nombre) + '</div>' +
+      '<div class="det-info">' + esc(eq.ip) + ' · ' + fmt(eq.total) + ' caídas' +
+      '</div></div>' +
+      (b ? '<span class="badge ' + b.cls + '">' + esc(b.txt) + (eq.ticket ? ' · ' + esc(eq.ticket.estado) : '') + '</span>' : '') + '</div>';
 
-    html += '<div class="det-grid"><div class="col-sem"><h3>Caídas por semana</h3>';
-    d.semanas.forEach(function (s) {
-      html += '<div class="sem-fila"><span class="sem-label">' + esc(s.label) + '</span><div class="sem-barra"><span style="width:' + Math.round(s.valor / smax * 100) + '%;background:' + (s.valor === smax ? '#F9B641' : '#267D8F') + '"></span></div><span class="sem-valor">' + fmt(s.valor) + '</span></div>';
-    });
-    html += '</div>';
-
-    html += '<div class="col-heat"><h3>Cuándo caen · fecha × hora</h3>' + heatTabla(d.matriz, d.dias, false) +
-      '<span class="nota">Desliza para ver más fechas y horas</span></div></div>';
+    html += '<div class="det-grid apilado"><div class="col-dia"><h3>Caídas por día</h3>' + graficaDias(d) + '</div>' +
+      '<div class="col-hora"><h3>¿A qué hora caen?</h3>' + graficaHoras(d) + '</div></div>';
 
     if (estado.tipo === 'down') {
       var pu = d.puertos;
       var dias = {};
       pu.forEach(function (p) { Object.keys(p.dias).forEach(function (k) { dias[k] = 1; }); });
       var lista = d.dias.map(String).filter(function (k) { return dias[k]; });
-      var cols = 'grid-template-columns:minmax(0,1fr) repeat(' + lista.length + ',' + (typeof d.dias[0] === 'string' ? 60 : 48) + 'px) 56px';
-      html += '<div class="seccion"><h3>Puertos que más caen · caídas por día</h3><div class="tabla-puertos"><div class="tp">';
+      var anchoDia = (typeof d.dias[0] === 'string' ? 60 : 48);
+      var cols = 'grid-template-columns:minmax(260px,1fr) repeat(' + lista.length + ',' + anchoDia + 'px) 56px';
+      var minAncho = 260 + lista.length * (anchoDia + 6) + 56 + 6 + 12;
+      var marcadosIdx = idxPuertos(eq), topP = pu.length ? pu[0].total : 0, verTodos = !!estado.verTodos[claveSel(eq)];
+      var relevantes = pu.map(function (p, i) { return i; }).filter(function (i) {
+        return verTodos || marcadosIdx.indexOf(i) >= 0 || (pu[i].total >= 3 && pu[i].total >= topP * 0.1);
+      });
+      var ocultos = pu.length - relevantes.length;
+      html += '<div class="seccion"><h3>Puertos que más caen</h3><div class="tabla-puertos"><div class="tp" style="min-width:' + minAncho + 'px">';
       html += '<div class="tp-fila tp-head" style="' + cols + '"><span>Puerto</span>' + lista.map(function (k) { return '<span style="text-align:center">' + esc(lbl(/^\d+$/.test(k) ? Number(k) : k)) + '</span>'; }).join('') + '<span style="text-align:right">Total</span></div>';
       var marcados = idxPuertos(eq);
-      pu.forEach(function (p, i) {
+      relevantes.forEach(function (i) {
+        var p = pu[i];
         html += '<button type="button" class="tp-fila' + (marcados.indexOf(i) >= 0 ? ' sel' : '') + '" data-p="' + i + '" aria-pressed="' + (marcados.indexOf(i) >= 0) + '" style="' + cols + '"><span class="tp-nombre"><span class="tp-check">' + (marcados.indexOf(i) >= 0 ? '✓' : '') + '</span>' + esc(p.nombre) + '</span>';
         lista.forEach(function (k) {
           var v = p.dias[k] || 0;
@@ -529,11 +675,24 @@
         });
         html += '<span class="tp-total">' + p.total + '</span></button>';
       });
-      html += '</div></div><span class="nota">Los puertos con ✓ van al ticket y a la imagen: se marcan solos los que caen de forma recurrente. Haz clic para agregar o quitar uno.</span></div>';
-    } else {
-      html += '<div class="seccion"><h3>Pérdida de comunicación por día</h3><svg viewBox="0 0 640 220" role="img" aria-label="Pérdida de comunicación por día" style="width:100%;height:auto">' + lineChart(d.diario, d.dias, 0, 0, 640, 220) + '</svg></div>';
+      html += '</div></div>' + (ocultos > 0 ? '<button type="button" class="btn-mini" id="ver-puertos">Ver ' + ocultos + ' puerto' + (ocultos > 1 ? 's' : '') + ' con pocas caídas</button>'
+        : (verTodos && pu.length > relevantes.length - 0 && pu.some(function (p) { return p.total < 3 || p.total < topP * 0.1; }) ? '<button type="button" class="btn-mini" id="ver-puertos">Ocultar puertos con pocas caídas</button>' : '')) + '</div>';
     }
+    var previo = {};
+    var clave = claveSel(eq);
+    if (posDetalle.id === clave) { previo = posDetalle; } else { posDetalle = { id: clave }; }
     $('#detalle').innerHTML = html;
+    // La fecha más reciente queda a la vista; si ya desplazaste este equipo, se respeta tu posición.
+    [['.dia-scroll', 'dia'], ['.tabla-puertos', 'puertos']].forEach(function (par) {
+      var box = document.querySelector('#detalle ' + par[0]);
+      if (!box) return;
+      var ant = previo[par[1]];
+      box.scrollLeft = ant ? ant.x : box.scrollWidth;
+      if (ant) box.scrollTop = ant.y;
+      box.addEventListener('scroll', function () {
+        posDetalle[par[1]] = { x: box.scrollLeft, y: box.scrollTop };
+      });
+    });
   }
 
   function renderTodo() {
@@ -572,22 +731,9 @@
     var eq = eqSel();
     if (!eq || !eq._d) return;
     var arriba = evidenciaSVG(estado.tipo, eq, puertosSel(eq));
-    var leyenda = '<span class="leyenda">Menos' +
-      [0.1, 0.4, 0.75, 1].map(function (a) { return '<i style="background:rgba(38,125,143,' + a + ')"></i>'; }).join('') + 'Más</span>';
-    var sems = eq._d.semanas;
-    var smax = Math.max.apply(null, sems.map(function (s) { return s.valor; }).concat([1]));
-    var semHtml = '<div class="evid-sem"><h3>Caídas por semana</h3>' + sems.map(function (s) {
-      return '<div class="sem-fila"><span class="sem-label">' + esc(s.label) + '</span><div class="sem-barra"><span style="width:' +
-        Math.round(s.valor / smax * 100) + '%;background:' + (s.valor === smax ? '#F9B641' : '#92C4CE') + '"></span></div><span class="sem-valor">' + fmt(s.valor) + '</span></div>';
-    }).join('') + '</div>';
-    $('#mg-imagen').innerHTML = '<div class="evid">' + arriba.svg +
-      '<div class="evid-fila"><div class="evid-heat"><div class="evid-heat-top"><h3>Cuándo caen · fecha × hora</h3>' + leyenda + '</div>' +
-      heatTabla(eq._d.matriz, eq._d.dias, true) +
-      '<span class="nota">Se copia exactamente lo que ves aquí. Desplaza la tabla para elegir otras fechas y horas.</span></div>' + semHtml + '</div></div>';
+    $('#mg-imagen').innerHTML = '<div class="evid">' + arriba.svg + '</div>';
     $('#mg-aviso').textContent = '';
     abrir('#modal-grafico');
-    var box = document.querySelector('#mg-imagen .heat-scroll');
-    if (box) { box.scrollLeft = Math.max(0, eq._d.dias.length - N_COLS) * PASO_X; box.scrollTop = 0; }
   }
 
   /* ---------- portapapeles ---------- */
@@ -625,10 +771,7 @@
       aviso.textContent = 'Este navegador no permite copiar imágenes. Usa Chrome o Edge.';
       return;
     }
-    var box = document.querySelector('#mg-imagen .heat-scroll');
-    var c0 = box ? Math.round(box.scrollLeft / PASO_X) : 0;
-    var r0 = box ? Math.round(box.scrollTop / PASO_Y) : 0;
-    var img = evidenciaSVG(estado.tipo, eq, puertosSel(eq), { copia: true, c0: c0, r0: r0 });
+    var img = evidenciaSVG(estado.tipo, eq, puertosSel(eq), { copia: true });
     var scale = 2;
     var blob = new Blob([img.svg], { type: 'image/svg+xml;charset=utf-8' });
     var url = URL.createObjectURL(blob);
@@ -662,10 +805,13 @@
   $('#filtros').addEventListener('click', function (ev) {
     var b = ev.target.closest('button[data-f]');
     if (!b) return;
-    estado.filtro = b.getAttribute('data-f');
-    var bs = $('#filtros').querySelectorAll('button');
-    for (var i = 0; i < bs.length; i++) bs[i].className = bs[i] === b ? 'activo' : '';
-    renderLista();
+    aplicarFiltro(b.getAttribute('data-f'));
+  });
+  $('#kpis').addEventListener('click', function (ev) {
+    var k = ev.target.closest('button[data-kf]');
+    if (!k) return;
+    var f = k.getAttribute('data-kf');
+    aplicarFiltro(estado.filtro === f ? 'todos' : f);
   });
 
   $('#buscar').addEventListener('input', function (ev) {
@@ -683,6 +829,12 @@
   });
 
   $('#detalle').addEventListener('click', function (ev) {
+    var vp = ev.target.closest('#ver-puertos');
+    if (vp) {
+      var e0 = eqSel();
+      if (e0 && e0._d) { var k0 = claveSel(e0); estado.verTodos[k0] = !estado.verTodos[k0]; pintarDetalle(e0); }
+      return;
+    }
     var b = ev.target.closest('button[data-p]');
     if (!b) return;
     var eq = eqSel();

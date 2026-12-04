@@ -59,9 +59,10 @@ h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .kpi { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 5px; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 1px 3px rgba(35, 47, 68, 0.07); }
 .kpi { border-top: 4px solid #267D8F; }
-.kpi:nth-child(2) { border-top-color: #22C8B4; }
-.kpi:nth-child(3) { border-top-color: #F08A5D; }
-.kpi:nth-child(4) { border-top-color: #F9B641; }
+.kpi:nth-child(1) { border-top-color: #E8896A; }
+.kpi:nth-child(2) { border-top-color: #F9B641; }
+.kpi:nth-child(3) { border-top-color: #22C8B4; }
+.kpi:nth-child(4) { border-top-color: #D9622F; }
 .kpi-label { font-size: 13px; color: var(--suave); }
 .kpi-valor { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
 .kpi-valor.verde { color: #139A8C; }
@@ -74,8 +75,8 @@ h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .detalle { flex: 1.4 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
 
 .ranking-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.filtros { display: flex; gap: 6px; }
-.filtros button { border: 1px solid var(--borde-fuerte); background: #FFFFFF; color: var(--texto); border-radius: 3px; padding: 6px 12px; font-size: 13px; font-weight: 600; min-height: 36px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 6px; }
+.filtros button { border: 1px solid var(--borde-fuerte); background: #FFFFFF; color: var(--texto); border-radius: 3px; padding: 6px 9px; font-size: 13px; font-weight: 600; min-height: 36px; white-space: nowrap; }
 .filtros button.activo { background: var(--azul); border-color: var(--azul); color: #FFFFFF; }
 
 .buscar { width: 100%; border: 1px solid var(--borde-fuerte); border-radius: 3px; padding: 9px 12px; font-size: 14px; font-family: inherit; }
@@ -105,6 +106,8 @@ h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .det-nombre { font-family: var(--mono); font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
 .det-info { font-family: var(--mono); font-size: 13px; color: var(--suave); }
 .det-grid { display: flex; flex-wrap: wrap; gap: 24px; }
+.col-dia { flex: 1.7 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.col-hora { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .col-sem { flex: 1 1 220px; display: flex; flex-direction: column; gap: 10px; }
 .col-heat { flex: 1.5 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .sem-fila { display: flex; align-items: center; gap: 10px; }
@@ -141,11 +144,12 @@ h3 { margin: 0; font-size: 13px; font-weight: 600; }
 
 .tabla-puertos { overflow-x: auto; }
 .tp { min-width: 520px; display: flex; flex-direction: column; gap: 2px; }
-.tp-fila { display: grid; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 3px; border: none; background: transparent; text-align: left; width: 100%; border-top: 1px solid #EEF1F5; }
+.tp-fila { display: grid; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 3px; border: none; background: #FFFFFF; text-align: left; width: 100%; border-top: 1px solid #EEF1F5; }
 button.tp-fila:hover { background: #F7F9FC; }
 .tp-fila.sel { background: var(--azul-claro); }
 .tp-head { font-size: 11px; color: var(--suave); border-top: none; }
-.tp-nombre { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.tp-nombre { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; position: sticky; left: 0; z-index: 1; background: inherit; align-self: stretch; display: flex; align-items: center; margin: -4px -6px -4px 0; padding: 4px 12px 4px 0; }
+.tp-head > span:first-child { position: sticky; left: 0; z-index: 1; background: #FFFFFF; align-self: stretch; display: flex; align-items: center; margin-right: -6px; padding-right: 6px; }
 .tp-celda { font-size: 12px; font-weight: 600; text-align: center; border-radius: 2px; height: 24px; line-height: 24px; }
 .tp-total { font-size: 13px; font-weight: 700; text-align: right; }
 
@@ -181,6 +185,7 @@ button.tp-fila:hover { background: #F7F9FC; }
 }
 
 /* ---- datos reales ---- */
+.badge.ambar { background: #FDF3E3; color: #8A5A00; }
 .badge.gris { background: #EEF1F5; color: #5B6773; }
 .kpi-sub { display: block; font-size: 12px; color: var(--suave); margin-top: 2px; }
 .aviso-datos { background: #FDF3E3; color: #8A5A00; border: 1px solid #F3D9A6; border-radius: 4px; padding: 10px 14px; font-size: 13px; margin: 0 0 12px; }
@@ -195,3 +200,25 @@ button.tp-fila:hover { background: #F7F9FC; }
 
 .volver { display: inline-block; margin-bottom: 10px; font-size: 13px; font-weight: 600; color: var(--azul); text-decoration: none; }
 .volver:hover { text-decoration: underline; }
+
+.dia-scroll { overflow-x: auto; overflow-y: hidden; max-width: 100%; }
+
+/* KPIs que filtran la lista */
+button.kpi { font: inherit; color: inherit; text-align: left; width: 100%; cursor: pointer; }
+button.kpi:hover { border-color: #B8C3CF; box-shadow: 0 2px 6px rgba(35, 47, 68, 0.12); }
+button.kpi.activo { background: #E3F1F4; border-color: #267D8F; box-shadow: 0 0 0 2px rgba(38, 125, 143, 0.35); }
+
+.punto.viejo{background:#F9B641;box-shadow:0 0 0 3px rgba(249,182,65,.25)}
+.grupo-lista{display:flex;align-items:center;gap:8px;margin:14px 4px 6px;font-size:12px;font-weight:700;color:#5B6773;text-transform:uppercase;letter-spacing:.04em}
+.grupo-lista:first-child{margin-top:2px}
+.grupo-lista i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.grupo-lista span{font-weight:600;color:#8895A3}
+#ver-puertos{margin-top:10px}
+#ver-puertos{width:auto;padding:5px 12px}
+#ver-puertos{display:inline-flex !important;width:auto !important;align-self:flex-start}
+.det-grid.apilado{flex-direction:column;gap:18px}.det-grid.apilado>div{width:100%;flex:none}
+
+.portal-barra { background: #fff; border-bottom: 1px solid var(--borde); }
+.portal-barra-in { max-width: 1440px; margin: 0 auto; padding: 14px 32px; }
+.portal-barra .marca { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; color: var(--texto); text-decoration: none; }
+.portal-barra .marca i { width: 32px; height: 32px; border-radius: 4px; background: var(--azul); color: #fff; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 15px; }
