@@ -1,0 +1,50 @@
+.rp-filtros { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; background: #fff; border: 1px solid var(--borde); border-radius: 4px; padding: 10px 14px; font-size: 13px; }
+.rp-filtros label { display: flex; align-items: center; gap: 6px; color: var(--suave); }
+.rp-filtros select, .rp-filtros input[type=number], .rp-filtros input[type=search] { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid #C9D2DC; border-radius: 4px; background: #fff; color: var(--texto); }
+.rp-filtros input[type=number] { width: 52px; }
+.rp-filtros input[type=search] { margin-left: auto; width: 200px; }
+.rp-filtros .chk { color: var(--texto); }
+.rp-msg { color: var(--suave); font-size: 14px; }
+.rp-msg.err { color: #A83F14; background: #FDE6DB; padding: 10px 14px; border-radius: 4px; }
+#rp-app { display: flex; flex-direction: column; gap: 14px; }
+.rp-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.rp-k { background: #fff; border: 1px solid var(--borde); border-top: 4px solid var(--azul); border-radius: 4px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.rp-k b { font-size: 28px; font-weight: 700; line-height: 1.15; }
+.rp-k span { font-size: 12px; color: var(--suave); }
+.rp-k.alerta { border-top-color: #C2410C; background: #FDF3EE; }
+.rp-k.alerta b { color: #C2410C; }
+.rp-sem { display: flex; gap: 14px; align-items: baseline; font-size: 22px; font-weight: 700; }
+.d { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.d.r { background: #dc3c3d; } .d.n { background: #f18a59; } .d.v { background: #0aac23; }
+.rp-th { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.rp-th h3 { margin: 0; font-size: 15px; }
+.rp-th .s, .rp-leyenda { font-size: 12px; color: var(--suave); }
+.rp-leyenda .d { margin-left: 10px; }
+.rp-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rp-t th { text-align: left; font-weight: 600; font-size: 12px; color: var(--suave); padding: 6px 8px; position: static; background: transparent; white-space: nowrap; }
+.rp-t td { padding: 7px 8px; border-top: 1px solid #EEF1F5; white-space: normal; }
+.rp-t tr.fila { cursor: pointer; }
+.rp-t tr.fila:hover td { background: #F6F9FB; }
+.rp-t tr.sel td { background: var(--azul-claro); }
+.rp-t td.n, .rp-t th.n { text-align: right; }
+.rp-bar { display: inline-block; height: 10px; background: var(--azul); border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.rp-b { font-size: 12px; padding: 2px 8px; border-radius: 3px; font-weight: 600; white-space: nowrap; }
+.rp-b.sin { background: #FDE6DB; color: #A83F14; }
+.rp-b.con { background: #DDF3EC; color: #1B6B5A; }
+.rp-mas { margin-top: 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--azul); background: none; border: 0; cursor: pointer; padding: 4px 0; }
+.rp-vacio { padding: 20px; text-align: center; color: var(--suave); font-size: 13px; }
+.rp-det { margin-top: 14px; border-top: 2px solid var(--azul); padding-top: 12px; }
+.rp-det h4 { margin: 0 0 8px; font-size: 14px; }
+.rp-dos { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 14px; }
+.hm { display: grid; gap: 3px; font-size: 12px; align-items: center; }
+.hm span.l { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hm span.w { text-align: center; color: var(--suave); font-size: 11px; }
+.hm i { height: 22px; border-radius: 3px; background: #F1F4F8; font-style: normal; font-size: 11px; text-align: center; line-height: 22px; color: #fff; font-weight: 700; }
+.rp-h { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13px; }
+.rp-h .e { width: 64px; }
+.rp-h .bar { height: 16px; border-radius: 3px; }
+.rp-nota { font-size: 12px; color: var(--suave); margin: 10px 0 0; line-height: 1.45; }
+.rp-seg button { font: inherit; font-size: 12px; padding: 4px 12px; border: 1px solid #C9D2DC; background: #fff; cursor: pointer; color: var(--texto); }
+.rp-seg button:first-child { border-radius: 4px 0 0 4px; } .rp-seg button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.rp-seg button.act { background: var(--azul); color: #fff; border-color: var(--azul); }
+@media (max-width: 1000px) { .rp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-dos { grid-template-columns: 1fr; } }

@@ -5,52 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Portal NOC</title>
 <link rel="stylesheet" href="inicio.css">
+<link rel="stylesheet" href="menu.css">
 </head>
 <body>
-<header class="barra"><div class="barra-in"><a class="marca" href="/"><i>N</i>Portal NOC</a></div></header>
 <main>
-  <section class="hero">
-    <svg aria-hidden="true" viewBox="0 0 520 220" preserveAspectRatio="xMaxYMid slice">
-        <g stroke="#267D8F" stroke-opacity="0.22" stroke-width="1.5" fill="none">
-          <path d="M40 160 L150 90 L260 130 L360 50 L480 100"/><path d="M150 90 L190 25 L360 50"/>
-          <path d="M260 130 L300 200 L420 170 L480 100"/><path d="M40 160 L90 205 L300 200"/>
-        </g>
-        <g fill="#FFFFFF" stroke="#267D8F" stroke-opacity="0.45" stroke-width="2">
-          <circle cx="40" cy="160" r="7"/><circle cx="150" cy="90" r="9"/><circle cx="260" cy="130" r="7"/>
-          <circle cx="360" cy="50" r="10"/><circle cx="480" cy="100" r="7"/><circle cx="190" cy="25" r="6"/>
-          <circle cx="300" cy="200" r="8"/><circle cx="420" cy="170" r="6"/><circle cx="90" cy="205" r="5"/>
-        </g>
-        <circle cx="360" cy="50" r="5" fill="#F9B641"/>
-      </svg>
-    <div class="hero-txt">
-      <span class="kicker">Bienvenido</span>
-      <h1>Selecciona un módulo</h1>
-      <p>Reportes de alarmas y seguimiento de tickets del NOC, cada uno en su sección.</p>
+  <section class="portada">
+    <img src="hero.jpg" alt="">
+    <div class="portada-txt">
+      <span class="kicker">Portal NOC</span>
+      <h1>Reportes y seguimiento del NOC</h1>
+      <p>Alarmas de red, tickets y cumplimiento de captura, en un solo lugar.</p>
     </div>
   </section>
-
-  <!-- Para agregar un módulo: copia una tarjeta, cambia el enlace, el título y el texto, y crea su página .html -->
-  <section class="modulos" aria-label="Módulos">
-    <div class="mod">
-      <div class="mod-cab"><span class="mod-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#267D8F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg></span><span class="estado">Disponible</span></div>
-      <div><h2>Alarmas</h2><p>Repetitividad de caída de puertos y pérdida de comunicación. Ranking de equipos, estado del ticket y evidencia para homologar.</p></div>
-      <div class="etiquetas"><span>Puertos down</span><span>Not responding</span></div>
-      <div class="mod-pie"><a class="abrir" href="alarmas.html">Abrir</a></div>
-    </div>
-
-    <div class="mod mod-ambar">
-      <div class="mod-cab"><span class="mod-ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#B7791F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6"/><path d="m9 16.5 1.2 1.2L13 15"/></svg></span><span class="estado">Disponible</span></div>
-      <div><h2>Cumplimiento de omisiones</h2><p>Seguimiento de los campos que se dejan vacíos al crear tickets, por persona y por campo.</p></div>
-      <div class="etiquetas"><span>Captura de tickets</span></div>
-      <div class="mod-pie"><a class="abrir" href="omisiones.html">Abrir</a></div>
-    </div>
-
-    <div class="nuevo">
-      <span class="nuevo-ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5B6773" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
-      <b>Nuevo módulo</b>
-      <span>Cada sección nueva aparece aquí como una tarjeta más.</span>
-    </div>
+  <div class="chip-datos" id="chip-datos" hidden><span class="pt" id="pt-datos"></span><span id="txt-datos"></span></div>
+  <section class="resumen" aria-label="Reportes">
+    <a class="rep" href="alarmas.html">
+      <h2>Alarmas</h2>
+      <p>Repetitividad de caída de puertos y pérdida de comunicación.</p>
+      <div class="cifras">
+        <div><b id="al-req" class="rojo">—</b><span>requieren ticket</span></div>
+        <div><b id="al-casi">—</b><span>por cumplir</span></div>
+        <div><b id="al-con">—</b><span>con ticket</span></div>
+      </div>
+    </a>
+    <a class="rep rep-ambar" href="omisiones.html">
+      <h2>Omisiones</h2>
+      <p>Campos vacíos al crear tickets, por persona y por grupo.</p>
+      <div class="cifras">
+        <div><b id="om-pct">—</b><span id="om-mes">cumplimiento</span></div>
+        <div><b id="om-var">—</b><span id="om-vs">vs mes anterior</span></div>
+        <div><b id="om-pend">—</b><span>por completar</span></div>
+      </div>
+    </a>
   </section>
 </main>
+<script src="menu.js"></script>
+<script src="inicio.js"></script>
 </body>
 </html>

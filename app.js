@@ -125,6 +125,10 @@
     return fetch('/api/resumen' + (forzar ? '?forzar=1' : ''), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
+        if (j.cargando) {
+          avisar('Leyendo el Excel por primera vez… la página se actualiza sola en unos segundos.');
+          return new Promise(function (ok) { setTimeout(ok, 2000); }).then(function () { return cargar(forzar); });
+        }
         if (j.error) throw new Error(j.error);
         modelo = modeloExcel(j);
         avisar(j.depuracion || '');
@@ -197,10 +201,21 @@
   }
   function edadTicket(eq) { var n = eq.ticket && eq.ticket.fecha ? diasDesde(eq.ticket.fecha) : null; return n === null ? '' : ' · ' + n + ' d'; }
 
+  /* Equipos en los que NO se levanta ticket aunque tengan muchas alarmas */
+  var EXCLUSIONES = [
+    { re: /SAIN_ALTO/i, txt: 'Microondas · no levantar ticket', motivo: 'Tecnología de microondas (Sain Alto, Zacatecas): mucha interferencia, genera muchas alarmas. No se levanta ticket.' },
+    { re: /^CPE_.*IDRAC|IDRAC.*CAMPECHE/i, txt: 'No levantar ticket · pendiente revisión de proveedor', motivo: 'iDRAC CTC Campeche: el proveedor debe revisar el equipo. No se levanta ticket hasta que lo revise.' }
+  ];
+  function exclusion(eq) {
+    for (var i = 0; i < EXCLUSIONES.length; i++) if (EXCLUSIONES[i].re.test(eq.nombre || '')) return EXCLUSIONES[i];
+    return null;
+  }
+
   function badge(eq) {
     if (!modelo.tickets) return null;
     var reg = estadoRegla(eq);
     if (!eq.ticket) {
+      if (reg === 'excl') return { cls: 'gris', txt: exclusion(eq).txt };
       if (reg === 'req') return { cls: 'rojo', txt: 'Levantar ticket', previo: eq.previo || null };
       if (reg === 'casi') return { cls: 'ambar', txt: 'Falta 1 día', previo: eq.previo || null };
       return null;
@@ -458,6 +473,7 @@
     var reg = estadoRegla(eq);
     if (f === 'req') return reg === 'req' && !eq.ticket;
     if (f === 'casi') return reg === 'casi' && !eq.ticket;
+    if (f === 'excl') return reg === 'excl' && !eq.ticket;
     if (f === 'con') return !!eq.ticket;
     if (f === 'seg') return reg === 'req' && !!eq.ticket;
     return true;
@@ -483,6 +499,7 @@
   function estadoRegla(eq) {
     var rg = info().regla;
     if (!rg || eq.racha === undefined) return 'ninguno';
+    if (exclusion(eq)) return 'excl';
     if (eq.racha >= rg.dias) return 'req';
     if (eq.racha === rg.dias - 1) return 'casi';
     return 'ninguno';
@@ -532,10 +549,10 @@
     // Con "Todos" la lista se agrupa por prioridad; con cualquier otro filtro va en un solo bloque
     var grupos = [];
     if (estado.filtro === 'todos' && info().regla && modelo.tickets) {
-      var defs = [['req', 'Requieren ticket', '#D9603B'], ['casi', 'Por cumplir', '#F9B641'], ['seg', 'Con ticket · siguen cayendo', '#8895A3'], ['resto', 'Demás equipos', '#C9D2DC']];
+      var defs = [['req', 'Requieren ticket', '#D9603B'], ['casi', 'Por cumplir', '#F9B641'], ['seg', 'Con ticket · siguen cayendo', '#8895A3'], ['excl', 'No levantar ticket', '#5B6773'], ['resto', 'Demás equipos', '#C9D2DC']];
       defs.forEach(function (d) {
         var l = visibles.filter(function (e) {
-          if (d[0] === 'resto') return !coincideFiltro(e, 'req') && !coincideFiltro(e, 'casi') && !coincideFiltro(e, 'seg');
+          if (d[0] === 'resto') return !coincideFiltro(e, 'req') && !coincideFiltro(e, 'casi') && !coincideFiltro(e, 'seg') && !coincideFiltro(e, 'excl');
           return coincideFiltro(e, d[0]);
         });
         if (l.length) grupos.push({ titulo: d[1], color: d[2], lista: l });
@@ -584,9 +601,19 @@
   }
 
   /* Caídas por día: barras, el último día en rojo y el promedio en línea punteada */
+  /* Ancho útil del panel de detalle: las gráficas se dibujan a este tamaño real para que no cambien de proporción */
+  function anchoDetalle() {
+    var el = document.getElementById('detalle');
+    var cs = el ? getComputedStyle(el) : null;
+    var w = el ? el.clientWidth - (cs ? parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) : 40) : 700;
+    anchoUsado = Math.max(360, Math.round(w));
+    return anchoUsado;
+  }
+  var anchoUsado = 0, reintentoAncho = false;
+
   function graficaDias(d) {
     var v = d.diario, n = v.length, sin = d.sin_datos || [];
-    var W = 60 * Math.max(n, 10), H = 230, L = 8, R = 52, T = 26, B = 28;
+    var H = 230, L = 8, R = 52, T = 26, B = 28, cw = anchoDetalle(), W = Math.max(cw, 56 * n + L + R);
     var base = H - B, slot = (W - L - R) / n, bw = Math.min(48, slot * 0.72);
     var rgd = info().regla, umb = rgd ? rgd.umbral : null;
     var mx = Math.max.apply(null, v.concat([1, umb || 0])), paso = mx > 400 ? 100 : (mx > 160 ? 50 : (mx > 60 ? 20 : 10));
@@ -617,14 +644,14 @@
         o += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" font-size="11" fill="' + (es ? '#14202B' : '#5B6773') + '" font-weight="' + (es ? 700 : 400) + '" text-anchor="middle">' + esc(et) + '</text>';
       }
     });
-    return '<div class="dia-scroll"><div style="width:' + (n > 10 ? n * 10 : 100) + '%"><svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Caídas por día" font-family="Segoe UI, Arial, sans-serif">' + o + '</svg></div></div>';
+    return '<div class="dia-scroll"><svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" style="display:block" role="img" aria-label="Caídas por día" font-family="Segoe UI, Arial, sans-serif">' + o + '</svg></div>';
   }
 
   /* Caídas por hora (suma de todos los días): en amarillo las horas con más caídas */
   function graficaHoras(d) {
     var h = d.matriz.map(function (r) { return r.reduce(function (a, b) { return a + b; }, 0); });
     var mx = Math.max.apply(null, h.concat([1]));
-    var W = 900, H = 200, L = 4, T = 26, B = 28, base = H - B, slot = (W - L - 4) / 24, bw = slot - 3;
+    var W = Math.max(480, anchoDetalle()), H = 200, L = 4, T = 26, B = 28, base = H - B, slot = (W - L - 4) / 24, bw = slot - 3;
     var o = '';
     h.forEach(function (x, i) {
       var pico = x > 0 && x >= mx * 0.85, alto = Math.max(x > 0 ? 2 : 0, (base - T) * x / mx), cx = L + slot * (i + 0.5);
@@ -633,7 +660,7 @@
       if (i % 3 === 0) o += '<text x="' + cx.toFixed(1) + '" y="' + (H - 9) + '" font-size="' + (W > 400 ? 12 : 10) + '" fill="#5B6773" text-anchor="middle">' + i + ' h</text>';
     });
     o += '<line x1="' + L + '" x2="' + (W - 4) + '" y1="' + base + '" y2="' + base + '" stroke="#C9D2DC"/>';
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Caídas por hora" font-family="Segoe UI, Arial, sans-serif">' + o + '</svg>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" style="display:block;max-width:100%" role="img" aria-label="Caídas por hora" font-family="Segoe UI, Arial, sans-serif">' + o + '</svg>';
   }
 
   function pintarDetalle(eq) {
@@ -643,6 +670,9 @@
       '<div class="det-info">' + esc(eq.ip) + ' · ' + fmt(eq.total) + ' caídas' +
       '</div></div>' +
       (b ? '<span class="badge ' + b.cls + '">' + esc(b.txt) + (eq.ticket ? ' · ' + esc(eq.ticket.estado) : '') + '</span>' : '') + '</div>';
+
+    var ex = exclusion(eq);
+    if (ex && !eq.ticket) html += '<p class="aviso-regla">' + esc(ex.motivo) + '</p>';
 
     html += '<div class="det-grid apilado"><div class="col-dia"><h3>Caídas por día</h3>' + graficaDias(d) + '</div>' +
       '<div class="col-hora"><h3>¿A qué hora caen?</h3>' + graficaHoras(d) + '</div></div>';
@@ -682,6 +712,9 @@
     var clave = claveSel(eq);
     if (posDetalle.id === clave) { previo = posDetalle; } else { posDetalle = { id: clave }; }
     $('#detalle').innerHTML = html;
+    // Si el panel cambió de ancho al pintarse, se redibujan las gráficas una sola vez con el ancho real
+    var wReal = Math.max(360, Math.round($('#detalle').clientWidth - 40));
+    if (!reintentoAncho && Math.abs(wReal - anchoUsado) > 6) { reintentoAncho = true; pintarDetalle(eq); reintentoAncho = false; return; }
     // La fecha más reciente queda a la vista; si ya desplazaste este equipo, se respeta tu posición.
     [['.dia-scroll', 'dia'], ['.tabla-puertos', 'puertos']].forEach(function (par) {
       var box = document.querySelector('#detalle ' + par[0]);
@@ -853,17 +886,6 @@
     estado.sel[estado.tipo] = null;
     estado.puerto = 0;
     renderTodo();
-  });
-
-  $('#btn-recargar').addEventListener('click', function () {
-    var b = $('#btn-recargar');
-    b.disabled = true;
-    b.textContent = 'Leyendo…';
-    cargar(true).then(function () {
-      renderTodo();
-      b.disabled = false;
-      b.textContent = 'Recargar';
-    });
   });
 
   $('#btn-homologar').addEventListener('click', abrirHomologar);

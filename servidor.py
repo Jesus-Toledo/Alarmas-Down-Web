@@ -22,9 +22,13 @@ import zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 import omisiones
+import limpieza
+import repetitividad
+import estadistica
+import cache_local
 
 CARPETA = os.path.dirname(os.path.abspath(__file__))
 CARPETA_DATOS = os.path.join(CARPETA, 'datos')
@@ -64,6 +68,22 @@ ARCHIVOS_WEB = {
     '/omisiones_grupos.html': ('omisiones_grupos.html', 'text/html; charset=utf-8'),
     '/omisiones_grupos.js': ('omisiones_grupos.js', 'application/javascript; charset=utf-8'),
     '/app.js': ('app.js', 'application/javascript; charset=utf-8'),
+    '/repetitividad.js': ('repetitividad.js', 'application/javascript; charset=utf-8'),
+    '/repetitividad.css': ('repetitividad.css', 'text/css; charset=utf-8'),
+    '/repetitividad.html': ('repetitividad.html', 'text/html; charset=utf-8'),
+    '/estadistica.html': ('estadistica.html', 'text/html; charset=utf-8'),
+    '/estadistica.js': ('estadistica.js', 'application/javascript; charset=utf-8'),
+    '/estadistica.css': ('estadistica.css', 'text/css; charset=utf-8'),
+    '/creacion.html': ('creacion.html', 'text/html; charset=utf-8'),
+    '/creacion.css': ('creacion.css', 'text/css; charset=utf-8'),
+    '/creacion.js': ('creacion.js', 'application/javascript; charset=utf-8'),
+    '/limpieza.js': ('limpieza.js', 'application/javascript; charset=utf-8'),
+    '/limpieza.css': ('limpieza.css', 'text/css; charset=utf-8'),
+    '/menu.js': ('menu.js', 'application/javascript; charset=utf-8'),
+    '/menu.css': ('menu.css', 'text/css; charset=utf-8'),
+    '/inicio.js': ('inicio.js', 'application/javascript; charset=utf-8'),
+    '/hero.jpg': ('hero.jpg', 'image/jpeg'),
+    '/foto.jpg': ('foto.jpg', 'image/jpeg'),
     '/data.js': ('data.js', 'application/javascript; charset=utf-8'),
     '/plantillas.js': ('plantillas.js', 'application/javascript; charset=utf-8'),
 }
@@ -346,7 +366,7 @@ def _depurar_excel(ruta):
     Devuelve un texto para mostrar al usuario, o None si no hubo nada que hacer."""
     carpeta = os.path.dirname(ruta)
     if os.path.exists(os.path.join(carpeta, '~$' + os.path.basename(ruta))):
-        return 'No se depuró el Excel porque está abierto. Ciérralo y pulsa Recargar.'
+        return 'No se depuró el Excel porque está abierto. Ciérralo y vuelve a abrir esta página.'
     corte = _fecha_corte()
     cambios = {}
     resumen = []
@@ -579,8 +599,69 @@ def _detalle(agg, tipo, clave_mes, eq_id):
 # Estado compartido
 # ----------------------------------------------------------------------------
 _lock = threading.Lock()
-_estado = {'ruta': None, 'mtime': None, 'agg': None, 'resumen': None, 'error': None, 'leido': None,
+def _agg_a_json(agg):
+    """Convierte el resultado agregado (con fechas y Counters) a algo que SQLite/JSON pueda guardar."""
+    salida = {}
+    for tipo, info in agg.items():
+        meses = []
+        for (anio, mes), equipos in info.get('meses', {}).items():
+            eqs = []
+            for (nombre, ip), e in equipos.items():
+                eqs.append([nombre, ip, e['total'],
+                            [[d.isoformat(), n] for d, n in e['dias'].items()],
+                            [[d.isoformat(), h, n] for (d, h), n in e['hm'].items()],
+                            {p: [[d.isoformat(), n] for d, n in c.items()] for p, c in e['puertos'].items()}])
+            meses.append([anio, mes, eqs])
+        extra = {k: v for k, v in info.items() if k != 'meses'}
+        salida[tipo] = {'meses': meses, 'extra': extra}
+    return salida
+
+
+def _agg_de_json(datos):
+    agg = {}
+    for tipo, info in datos.items():
+        meses = {}
+        for anio, mes, eqs in info['meses']:
+            g = {}
+            for nombre, ip, total, dias, hm, puertos in eqs:
+                e = _nuevo_equipo()
+                e['total'] = total
+                e['dias'] = Counter({dt.date.fromisoformat(d): n for d, n in dias})
+                e['hm'] = Counter({(dt.date.fromisoformat(d), h): n for d, h, n in hm})
+                for p, lst in puertos.items():
+                    e['puertos'][p] = Counter({dt.date.fromisoformat(d): n for d, n in lst})
+                g[(nombre, ip)] = e
+            meses[(anio, mes)] = g
+        agg[tipo] = dict(info.get('extra', {}), meses=meses)
+    return agg
+
+
+def _leer_excel_con_cache(ruta, forzar=False):
+    """Lee el Excel de alarmas; si no cambió desde la última vez, toma el resultado guardado en SQLite."""
+    f = cache_local.firma(ruta, extra=_fecha_corte().isoformat())
+    if forzar:
+        d = _agg_a_json(_leer_excel(ruta))
+        cache_local.guardar('alarmas', f, d)
+        return _agg_de_json(d)
+    d, _ = cache_local.obtener('alarmas', f, lambda: _agg_a_json(_leer_excel(ruta)))
+    return _agg_de_json(d)
+
+
+_estado = {'cargando': False, 'ruta': None, 'mtime': None, 'agg': None, 'resumen': None, 'error': None, 'leido': None,
            'ruta_t': None, 'mtime_t': None, 'tickets_info': None, 'depuracion': None}
+
+
+def _tiene_hojas_alarmas(ruta):
+    """Solo sirve el Excel que trae las hojas DOWN / NOT RESPONDING (no Backoffice ni otros)."""
+    try:
+        with zipfile.ZipFile(ruta) as zf:
+            rutas = _rutas_hojas(zf)
+        return any(_norm(n) in rutas for n in HOJAS.values())
+    except zipfile.BadZipFile:
+        return False
+    except Exception:  # noqa: BLE001
+        # No se pudo abrir (p. ej. Excel lo tiene bloqueado): se acepta si no es el Backoffice
+        return not os.path.basename(ruta).lower().startswith('backoffice')
 
 
 def _buscar_excel():
@@ -590,7 +671,8 @@ def _buscar_excel():
     for n in os.listdir(CARPETA_DATOS):
         if n.lower().endswith('.xlsx') and not n.startswith('~$'):
             p = os.path.join(CARPETA_DATOS, n)
-            candidatos.append((os.path.getmtime(p), p))
+            if _tiene_hojas_alarmas(p):
+                candidatos.append((os.path.getmtime(p), p))
     if not candidatos:
         return None
     return max(candidatos)[1]
@@ -600,7 +682,7 @@ def cargar(forzar=False):
     with _lock:
         ruta = _buscar_excel()
         if not ruta:
-            _estado.update(error='No encontré ningún archivo .xlsx en la carpeta "datos".', resumen=None, agg=None)
+            _estado.update(error='No encontré en la carpeta "datos" un Excel con las hojas DOWN y NOT RESPONDING.', resumen=None, agg=None)
             return
         mtime = os.path.getmtime(ruta)
         ruta_t = _buscar_tickets()
@@ -609,7 +691,7 @@ def cargar(forzar=False):
         if not forzar and igual and _estado['ruta_t'] == ruta_t and _estado['mtime_t'] == mtime_t:
             return
         try:
-            agg = _estado['agg'] if (igual and not forzar) else _leer_excel(ruta)
+            agg = _estado['agg'] if (igual and not forzar) else _leer_excel_con_cache(ruta, forzar)
             aviso_dep = _estado.get('depuracion')
             if not (igual and not forzar):
                 aviso_dep = None
@@ -618,7 +700,7 @@ def cargar(forzar=False):
                         aviso_dep = _depurar_excel(ruta)
                         mtime = os.path.getmtime(ruta)
                     except PermissionError:
-                        aviso_dep = 'No se depuró el Excel porque está abierto. Ciérralo y pulsa Recargar.'
+                        aviso_dep = 'No se depuró el Excel porque está abierto. Ciérralo y vuelve a abrir esta página.'
                     except Exception as ex:  # noqa: BLE001
                         aviso_dep = 'No se pudo depurar el Excel (%s). Los datos viejos se ignoran al leer.' % ex
             tickets, info_t = None, None
@@ -656,9 +738,27 @@ def cargar_omisiones(forzar=False):
             _omi.update(ruta=ruta, mtime=mtime, datos=d)
         return _omi['datos']
     except PermissionError:
-        return {'error': 'No pude abrir el archivo de incidencias; cierra el programa que lo tiene abierto y pulsa Recargar.'}
+        return {'error': 'No pude abrir el archivo de incidencias; cierra el programa que lo tiene abierto y vuelve a abrir esta página.'}
     except Exception as ex:  # noqa: BLE001
         return {'error': 'No pude leer el archivo de incidencias: %s' % ex}
+
+
+def _precargar():
+    """Lee los Excel en segundo plano al arrancar: la página abre al instante y muestra «leyendo…» mientras tanto."""
+    try:
+        cargar()
+        if _estado['error']:
+            print('AVISO:', _estado['error'])
+        else:
+            print('Listo: %s' % os.path.basename(_estado['ruta']))
+    finally:
+        _estado['cargando'] = False
+    for nombre, f in (('Repetitividad', lambda: repetitividad.datos()), ('Estadística', lambda: estadistica.datos(_buscar_excel()))):
+        try:
+            f()
+        except Exception as ex:  # noqa: BLE001
+            print('AVISO %s: %s' % (nombre, ex))
+    print('Todo listo.')
 
 
 class Manejador(BaseHTTPRequestHandler):
@@ -678,6 +778,8 @@ class Manejador(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         q = parse_qs(u.query)
         if u.path == '/api/resumen':
+            if _estado['cargando'] and not _estado['resumen']:
+                return self._json({'cargando': True})
             cargar(forzar=q.get('forzar', ['0'])[0] == '1')
             if _estado['error'] or not _estado['resumen']:
                 return self._json({'error': _estado['error'] or 'Sin datos'}, 200)
@@ -698,6 +800,36 @@ class Manejador(BaseHTTPRequestHandler):
             if d is None:
                 return self._json({'error': 'Equipo no encontrado'}, 404)
             return self._json(d)
+        if u.path == '/api/limpieza/estado':
+            e = limpieza.estado()
+            e['legacy'] = limpieza.RP_LEGACY_SEMILLA
+            return self._json(e)
+        if u.path == '/api/estadistica':
+            try:
+                return self._json({'datos': estadistica.datos(_buscar_excel())})
+            except (ValueError, KeyError) as ex:
+                return self._json({'error': str(ex)}, 200)
+        if u.path == '/api/repetitividad':
+            try:
+                return self._json({'datos': repetitividad.datos()})
+            except ValueError as ex:
+                return self._json({'error': str(ex)}, 200)
+        if u.path == '/api/limpieza/descargar':
+            ruta = limpieza.ruta_descarga(q.get('archivo', [''])[0])
+            if not ruta:
+                self.send_error(404)
+                return
+            nom = os.path.basename(ruta)
+            ctipo = 'text/csv; charset=utf-8' if nom.lower().endswith('.csv') else 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            self.send_response(200)
+            self.send_header('Content-Type', ctipo)
+            self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(nom))
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Content-Length', str(os.path.getsize(ruta)))
+            self.end_headers()
+            with open(ruta, 'rb') as f:
+                shutil.copyfileobj(f, self.wfile, 1 << 20)
+            return
         if u.path in ARCHIVOS_WEB:
             nombre, tipo = ARCHIVOS_WEB[u.path]
             ruta = os.path.join(CARPETA, nombre)
@@ -713,6 +845,27 @@ class Manejador(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(cuerpo)
             return
+        self.send_error(404)
+
+    def do_POST(self):  # noqa: N802
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        try:
+            if u.path == '/api/limpieza/reiniciar':
+                if not limpieza.reiniciar():
+                    return self._json({'error': 'Ya hay una limpieza en curso.'}, 409)
+                return self._json({'ok': True})
+            if u.path == '/api/limpieza/subir':
+                n = limpieza.guardar_entrada(q.get('rol', [''])[0], self.rfile, int(self.headers.get('Content-Length') or 0))
+                return self._json({'ok': True, 'bytes': n})
+            if u.path == '/api/limpieza/procesar':
+                largo = int(self.headers.get('Content-Length') or 0)
+                datos = json.loads(self.rfile.read(largo).decode('utf-8') or '{}')
+                tipo = datos.pop('tipo', '')
+                limpieza.iniciar(tipo, datos)
+                return self._json({'ok': True})
+        except Exception as ex:  # noqa: BLE001
+            return self._json({'error': str(ex) or ex.__class__.__name__}, 400)
         self.send_error(404)
 
 
@@ -733,11 +886,8 @@ def main():
     url = 'http://localhost:%d/' % puerto
     print('Monitor de caídas')
     print('Leyendo el Excel de la carpeta "datos"...')
-    cargar(forzar=True)
-    if _estado['error']:
-        print('AVISO:', _estado['error'])
-    else:
-        print('Listo: %s' % os.path.basename(_estado['ruta']))
+    _estado['cargando'] = True
+    threading.Thread(target=_precargar, daemon=True).start()
     print()
     print('Abre esta dirección en Chrome o Edge:  ' + url)
     print('Para cerrar el programa, cierra esta ventana (o Ctrl + C).')

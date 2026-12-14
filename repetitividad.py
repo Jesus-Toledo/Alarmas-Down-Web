@@ -1,0 +1,101 @@
+"""Repetitividad: lee la hoja "Eventos 2026" del Backoffice y deja los eventos listos para la página."""
+import glob
+import os
+import re
+import threading
+import unicodedata
+from collections import Counter
+
+import cache_local
+import limpieza as L
+
+CARPETA = os.path.dirname(os.path.abspath(__file__))
+HOJA = 'eventos 2026'
+_cache = {'mtime': None, 'ruta': None, 'datos': None}
+_lock = threading.Lock()
+
+
+def _ruta():
+    for p in glob.glob(os.path.join(CARPETA, 'datos', '*.xlsx')):
+        if os.path.basename(p).lower().startswith('backoffice') and not os.path.basename(p).startswith('~$'):
+            return p
+    return None
+
+
+def _limpio(v):
+    return re.sub(r'\s+', ' ', '' if v is None else str(v)).strip()
+
+
+def _clave(s):
+    t = unicodedata.normalize('NFD', s)
+    t = ''.join(c for c in t if unicodedata.category(c) != 'Mn')
+    return re.sub(r'[\s\-_]+', '', t).upper()
+
+
+def _num(v):
+    if v is None or v == '':
+        return None
+    try:
+        f = float(v)
+        return str(int(f)) if f == int(f) else str(v)
+    except (TypeError, ValueError):
+        return _limpio(v) or None
+
+
+def _leer(ruta):
+    lib = L.Libro(ruta)
+    k = next((i for i, h in enumerate(lib.hojas) if h[0].strip().lower() == HOJA), None)
+    if k is None:
+        raise ValueError('El archivo no tiene la hoja "Eventos 2026".')
+    cab, gen = L.abrir_tabla(lib, k)
+    ix = L.indice_columnas(cab)
+    falt = [c for c in ('CIUDAD', 'SITIO A', 'EQUIPO', 'CREATED DATE TIME', 'TICKET', 'GP', 'DESCRIPCION CORTA', 'REGION', 'TIPO') if L.norm(c) not in ix]
+    if falt:
+        raise ValueError('Faltan columnas en "Eventos 2026": ' + ', '.join(falt) + '.')
+    g = lambda f, c: f[ix[L.norm(c)]]
+    gdcp = ix.get(L.norm('GP Dcp'))
+    sitios, nombres, regs, tipos, filas = {}, {}, {}, {}, []
+    for f in gen:
+        fk = L.fecha_key(g(f, 'CREATED DATE TIME'))
+        if not fk or not fk.startswith('2026'):
+            continue
+        ciu, sit, eq = _limpio(g(f, 'CIUDAD')), _limpio(g(f, 'SITIO A')), _limpio(g(f, 'EQUIPO'))
+        kc = _clave(ciu) + '|' + _clave(sit) + '|' + _clave(eq)
+        if kc == '||':
+            continue
+        if kc not in sitios:
+            sitios[kc] = len(sitios)
+            nombres[kc] = Counter()
+        nombres[kc][' - '.join(x for x in (ciu or '(sin ciudad)', sit, eq) if x)] += 1
+        reg = L.label_region(_limpio(g(f, 'REGION'))) if _limpio(g(f, 'REGION')) else 'Sin región'
+        tp = _limpio(g(f, 'TIPO')) or 'Sin tipo'
+        regs.setdefault(reg, len(regs))
+        tipos.setdefault(tp, len(tipos))
+        gp = _num(g(f, 'GP'))
+        gd = _limpio(f[gdcp]) if gdcp is not None else ''
+        filas.append([fk, sitios[kc], regs[reg], tipos[tp], _num(g(f, 'TICKET')), gp, _limpio(g(f, 'DESCRIPCION CORTA'))[:140], gd[:120] if gp else ''])
+    lib.cerrar()
+    orden = sorted(sitios, key=lambda c: sitios[c])
+    lista_s = [nombres[c].most_common(1)[0][0] for c in orden]
+    # región de cada sitio = la más frecuente de sus eventos
+    rg_inv = {v: k for k, v in regs.items()}
+    por_sitio = {}
+    for r in filas:
+        por_sitio.setdefault(r[1], Counter())[r[2]] += 1
+    sit_reg = [por_sitio[i].most_common(1)[0][0] for i in range(len(lista_s))]
+    filas.sort(key=lambda r: r[0])
+    return {'sitios': lista_s, 'sitioRegion': sit_reg, 'regiones': [rg_inv[i] for i in range(len(rg_inv))],
+            'tipos': [k for k, _ in sorted(tipos.items(), key=lambda x: x[1])], 'eventos': filas,
+            'ultimo': filas[-1][0] if filas else None, 'archivo': os.path.basename(ruta)}
+
+
+def datos():
+    ruta = _ruta()
+    if not ruta:
+        raise ValueError('No encontré el archivo Backoffice2026.xlsx en la carpeta "datos".')
+    mt = os.path.getmtime(ruta)
+    with _lock:
+        if _cache['mtime'] != mt or _cache['ruta'] != ruta:
+            d, _ = cache_local.obtener('repetitividad', cache_local.firma(ruta), lambda: _leer(ruta))
+            _cache.update(datos=d, mtime=mt, ruta=ruta)
+        return _cache['datos']

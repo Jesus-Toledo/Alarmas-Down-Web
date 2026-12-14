@@ -1,0 +1,24 @@
+/* Menú lateral del Portal NOC */
+body.con-menu { display: flex !important; flex-direction: row !important; min-height: 100vh; }
+.contenido { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.menu { width: 236px; flex: none; position: sticky; top: 0; height: 100vh; background: #fff; border-right: 1px solid #DDE3EA; display: flex; flex-direction: column; padding: 14px 12px; transition: width .18s ease; overflow: hidden; z-index: 5; }
+.menu-logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding: 4px 6px 14px; white-space: nowrap; color: #14202B; text-decoration: none; }
+.menu-logo i { width: 32px; height: 32px; border-radius: 4px; background: #267D8F; color: #fff; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 15px; flex: none; }
+.menu-sec { font-size: 11px; font-weight: 700; color: #8895A3; letter-spacing: .06em; padding: 16px 10px 6px; text-transform: uppercase; white-space: nowrap; }
+.menu-it { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 5px; font-size: 14px; font-weight: 600; color: #14202B; white-space: nowrap; text-decoration: none; }
+.menu-it:hover { background: #F1F4F8; }
+.menu-it.act { background: #E3F1F4; color: #267D8F; }
+.menu-it svg, .menu-col svg { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.menu-pie { margin-top: auto; border-top: 1px solid #DDE3EA; padding-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.menu-perfil { display: flex; align-items: center; gap: 12px; padding: 8px 10px; white-space: nowrap; font-size: 14px; font-weight: 600; color: #14202B; }
+.menu-perfil img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; border: 1px solid #DDE3EA; }
+.menu-col { display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; background: transparent; border-radius: 5px; font: inherit; font-size: 13px; color: #5B6773; cursor: pointer; white-space: nowrap; width: 100%; text-align: left; }
+.menu-col:hover { background: #F1F4F8; color: #14202B; }
+.menu-col svg { transition: transform .18s; }
+body.menu-c .menu { width: 68px; }
+body.menu-c .menu-txt, body.menu-c .menu-sec span { display: none; }
+body.menu-c .menu-sec { height: 1px; padding: 0; margin: 12px 10px; background: #DDE3EA; }
+body.menu-c .menu-col svg { transform: rotate(180deg); }
+@media (max-width: 800px) { .menu { width: 68px; } .menu .menu-txt { display: none; } }
+.menu-ins { margin-left: auto; font-size: 11px; font-weight: 700; background: #FBE3DA; color: #B4421F; padding: 1px 8px; border-radius: 9px; }
+body.menu-c .menu-ins { display: none; }

@@ -1,0 +1,54 @@
+/* Limpieza de archivos */
+.atras { font-size: 13px; font-weight: 600; color: var(--azul); display: inline-block; margin-bottom: 12px; }
+.atras:hover { text-decoration: underline; }
+.herr-g { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 18px; align-items: start; }
+.herr-form { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; }
+.herr-r { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.campo { display: flex; flex-direction: column; gap: 5px; }
+.campo + .campo { margin-top: 12px; }
+.campo > span { font-size: 13px; font-weight: 600; }
+.campo > span em { font-style: normal; font-weight: 400; color: var(--suave); }
+.campo input[type=file] { font: inherit; font-size: 13px; padding: 7px; border: 1px dashed #B8C3CF; border-radius: 4px; background: #F8FAFC; width: 100%; }
+.campo input[type=number], .campo textarea { font: inherit; font-size: 13px; padding: 7px 9px; border: 1px solid #C9D2DC; border-radius: 4px; background: #fff; }
+.campo textarea { min-height: 90px; resize: vertical; font-family: Consolas, monospace; font-size: 12px; }
+.opc { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid #EEF1F5; }
+.opc label.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.35; }
+.opc .fila { display: flex; gap: 12px; }
+.opc .fila .campo { flex: 1; margin: 0; }
+.opc details summary { font-size: 13px; font-weight: 600; cursor: pointer; color: var(--azul); }
+.btn-prim { font: inherit; font-size: 14px; font-weight: 700; padding: 11px 18px; border: 0; border-radius: 4px; background: var(--azul); color: #fff; cursor: pointer; }
+.btn-prim:hover { background: #1D6574; }
+.btn-prim:disabled { opacity: .55; cursor: default; }
+.h-est { margin: 0; font-size: 13px; color: var(--suave); line-height: 1.4; }
+.h-est.err { color: #A83F14; background: #FDE6DB; padding: 9px 11px; border-radius: 4px; }
+.h-est.ok { color: #1B6B5A; }
+.h-desc { font-size: 12px; line-height: 1.45; color: var(--suave); border-top: 1px solid #EEF1F5; padding-top: 12px; }
+.bajar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--borde); border-top: 4px solid var(--azul); border-radius: 4px; padding: 14px 18px; }
+.bajar b { font-size: 14px; margin-right: auto; }
+.bajar a { font-size: 13px; font-weight: 700; padding: 9px 16px; border-radius: 4px; background: var(--azul); color: #fff; }
+.bajar a.sec { background: #fff; color: var(--azul); border: 1px solid #C9D2DC; }
+.bajar a:hover { background: #1D6574; color: #fff; }
+.bajar a.sec:hover { background: var(--azul-claro); color: var(--azul); }
+.rs-ban { background: #fff; border: 1px solid var(--borde); border-radius: 4px; padding: 14px 18px; display: flex; flex-direction: column; gap: 3px; }
+.rs-ban b { font-size: 16px; }
+.rs-ban span { font-size: 13px; color: var(--suave); }
+.rs-ban.ok { border-left: 4px solid #1B6B5A; }
+.rs-ban.aviso { border-left: 4px solid var(--ambar); }
+.rs-av { background: var(--ambar-fondo); color: var(--ambar-texto); border: 1px solid #F3D9A6; border-radius: 4px; padding: 10px 14px; font-size: 13px; line-height: 1.5; }
+.rs-av.err { background: #FDE6DB; color: #A83F14; border-color: #F2B9A0; }
+.rs-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.rs-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rs-t th { text-align: right; position: static; background: #F4F6F9; color: var(--suave); font-weight: 600; font-size: 12px; padding: 7px 10px; }
+.rs-t td { text-align: right; padding: 6px 10px; border-top: 1px solid #EEF1F5; }
+.rs-t th:first-child, .rs-t td:first-child { text-align: left; }
+.rs-t tr.nueva td { font-weight: 700; background: var(--azul-claro); }
+.rs-t td.l, .rs-t th.l { text-align: left; }
+.rs-ok { color: #1B6B5A; font-weight: 700; }
+.rs-nota { font-size: 12px; color: var(--suave); margin: 8px 0 0; line-height: 1.45; }
+.tarjeta h3 { margin: 0 0 10px; font-size: 14px; }
+details.rs-det > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+@media (max-width: 1000px) { .herr-g { grid-template-columns: 1fr; } .herr-form { position: static; } }
+.rs-t td, .rs-t th { white-space: normal; word-break: break-word; }
+.rs-t th { white-space: nowrap; }
+.herr-r > .rs-nota { margin: 0; }
+.tarjeta { min-width: 0; overflow-x: auto; }

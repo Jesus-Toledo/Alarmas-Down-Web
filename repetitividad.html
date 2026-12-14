@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repetitividad · Portal NOC</title>
+<link rel="stylesheet" href="inicio.css">
+<link rel="stylesheet" href="omisiones.css">
+<link rel="stylesheet" href="creacion.css">
+<link rel="stylesheet" href="repetitividad.css">
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<main class="ancho">
+  <header class="enc">
+    <h1>Repetitividad</h1>
+    <p id="rp-sub">Sitios que caen más de una vez y si ya tienen GP.</p>
+  </header>
+  <section class="rp-filtros" id="rp-filtros" hidden>
+    <label>Periodo <select id="f-per"></select></label>
+    <label>Región <select id="f-reg"></select></label>
+    <label>Tipo <select id="f-tipo"></select></label>
+    <label>Reincidente desde <input id="f-umb" type="number" min="2" max="20" value="3"> caídas</label>
+    <label class="chk"><input id="f-sin" type="checkbox"> Solo sin GP</label>
+    <input id="f-q" type="search" placeholder="Buscar sitio">
+  </section>
+  <p id="rp-msg" class="rp-msg">Leyendo Backoffice2026…</p>
+  <div id="rp-app" hidden>
+    <section class="rp-kpis" id="rp-kpis"></section>
+    <section class="tarjeta">
+      <div class="rp-th"><h3>Sitios a atender</h3><span class="rp-leyenda"><i class="d r"></i>0 a 13 días <i class="d n"></i>14 a 20 <i class="d v"></i>21 o más sin alarma</span></div>
+      <div id="rp-tabla"></div>
+      <div id="rp-det"></div>
+    </section>
+    <section class="rp-dos">
+      <div class="tarjeta"><div class="rp-th"><h3>Patrón por semana</h3><span class="s">los 10 sitios con más caídas</span></div><div id="rp-heat"></div></div>
+      <div class="tarjeta"><h3>Qué tan repetitivo es</h3><div id="rp-hist"></div></div>
+    </section>
+    <section class="tarjeta">
+      <div class="rp-th"><h3>Eventos y sitios distintos</h3><span class="rp-seg"><button id="g-sem" class="act" type="button">Semana</button><button id="g-mes" type="button">Mes</button></span></div>
+      <div id="rp-tend"></div>
+    </section>
+  </div>
+</main>
+<script src="menu.js"></script>
+<script src="repetitividad.js"></script>
+</body>
+</html>

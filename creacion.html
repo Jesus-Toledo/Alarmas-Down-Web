@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limpieza de archivos · Portal NOC</title>
+<link rel="stylesheet" href="inicio.css">
+<link rel="stylesheet" href="omisiones.css">
+<link rel="stylesheet" href="creacion.css">
+<link rel="stylesheet" href="limpieza.css">
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<main class="ancho">
+  <header class="enc">
+    <h1 id="titulo">Limpieza de archivos</h1>
+    <p id="sub">Sube el archivo tal como lo mandan y descarga el archivo limpio, ya verificado.</p>
+  </header>
+
+  <section id="s-limpieza" class="rejilla" aria-label="Limpieza de archivos">
+    <a class="item listo" href="#limpieza/stb"><span class="n">STB</span><span class="e">Disponible</span></a>
+    <a class="item listo" href="#limpieza/consi"><span class="n">Base Consi</span><span class="e">Disponible</span></a>
+    <a class="item listo" href="#limpieza/rp"><span class="n">RP</span><span class="e">Disponible</span></a>
+  </section>
+
+  <section id="s-herr" class="herr" hidden>
+    <a class="atras" href="#">← Limpieza de archivos</a>
+    <div class="herr-g">
+      <div class="tarjeta herr-form">
+        <div id="h-archivos"></div>
+        <div id="h-opc" class="opc"></div>
+        <button id="h-go" class="btn-prim" type="button">Limpiar y verificar</button>
+        <p id="h-est" class="h-est" role="status">Elige los archivos.</p>
+        <div id="h-desc" class="h-desc"></div>
+      </div>
+      <div class="herr-r">
+        <div id="h-bajar" class="bajar" hidden></div>
+        <div id="h-informe"><div class="tarjeta sin-datos">El informe aparece aquí cuando limpies un archivo.</div></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="menu.js"></script>
+<script src="limpieza.js"></script>
+<script src="creacion.js"></script>
+</body>
+</html>

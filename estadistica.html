@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estadística · Portal NOC</title>
+<link rel="stylesheet" href="inicio.css">
+<link rel="stylesheet" href="omisiones.css">
+<link rel="stylesheet" href="creacion.css">
+<link rel="stylesheet" href="estadistica.css">
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<main class="ancho">
+  <header class="enc">
+    <div class="es-tabs" role="tablist" aria-label="Tipo de ticket">
+      <button id="t-down" role="tab" type="button" class="act">Down</button>
+      <button id="t-nr" role="tab" type="button">Not Responding</button>
+    </div>
+    <h1 id="es-tit">Tickets de puertos Down</h1>
+    <p id="es-sub">Tickets creados, su estatus y cuáles se repiten más.</p>
+  </header>
+  <p id="es-msg" class="es-msg">Leyendo datos2026…</p>
+  <div id="es-app" hidden>
+    <section class="es-filtros">
+      <label>Región <select id="f-reg"></select></label>
+      <label>Estatus <select id="f-st"></select></label>
+      <label>Año <select id="f-yr"></select></label>
+      <button type="button" id="f-reset" class="es-btn">Quitar filtros</button>
+      <span id="es-rango" class="es-rango"></span>
+    </section>
+    <section class="es-kpis" id="es-kpis"></section>
+    <section class="es-dos">
+      <div class="tarjeta"><h3>Tickets creados por mes</h3><div id="es-mes"></div><p class="es-nota" id="es-capmes"></p></div>
+      <div class="tarjeta"><h3>Tickets por estatus</h3><div id="es-st"></div></div>
+    </section>
+    <section class="tarjeta">
+      <div class="es-th">
+        <div><h3>Repetición de tickets</h3><p class="es-nota" id="es-repsub"></p></div>
+        <span class="es-seg" id="es-vista" hidden><button id="v-eq" type="button" class="act">Por equipo</button><button id="v-el" type="button">Por elemento de red</button></span>
+      </div>
+      <div class="es-chips" id="es-chips"></div>
+      <div class="es-tw" id="es-tw"></div>
+      <p class="es-nota" id="es-nota"></p>
+    </section>
+  </div>
+</main>
+<script src="menu.js"></script>
+<script src="estadistica.js"></script>
+</body>
+</html>

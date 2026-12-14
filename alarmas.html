@@ -5,15 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alarmas · Portal NOC</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="menu.css">
 </head>
 <body>
-<header class="portal-barra"><div class="portal-barra-in"><a class="marca" href="/"><i>N</i>Portal NOC</a></div></header>
 
 <div class="app">
 
   <header class="top">
     <div class="top-izq">
-      <a class="volver" href="/">&larr; Inicio</a>
       <div class="seg" role="tablist" aria-label="Tipo de reporte">
         <button id="tab-down" role="tab" type="button">Puertos down</button>
         <button id="tab-nr" role="tab" type="button">Not responding</button>
@@ -28,7 +27,6 @@
           <span class="chip-label" id="datos-label">Fuente de datos</span>
           <span class="chip-valor" id="fuente"></span>
         </div>
-        <button type="button" class="btn-mini" id="btn-recargar" title="Volver a leer el Excel">Recargar</button>
       </div>
       <div class="chip-info" id="regla" hidden>
         <div>
@@ -122,5 +120,6 @@
 <script src="data.js"></script>
 <script src="plantillas.js"></script>
 <script src="app.js"></script>
+<script src="menu.js"></script>
 </body>
 </html>
