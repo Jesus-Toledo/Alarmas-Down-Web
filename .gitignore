@@ -1,0 +1,22 @@
+# Datos de la empresa: nunca se suben a GitHub
+datos/
+historial/
+respaldo/
+*.xlsx
+*.xlsm
+*.xls
+*.csv
+*.sqlite
+*.sqlite-journal
+*.db
+*.zip
+*.pptx
+*.docx
+*.pdf
+
+# Archivos temporales
+__pycache__/
+*.pyc
+~$*
+.DS_Store
+Thumbs.db
