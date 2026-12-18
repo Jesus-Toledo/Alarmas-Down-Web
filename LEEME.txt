@@ -1,0 +1,22 @@
+PORTAL NOC - como esta organizada la carpeta
+
+  iniciar.bat        Abre el programa (doble clic).
+  servidor.py        El servidor local (no sale de tu PC).
+  web/               Paginas (.html), estilos (.css), scripts (.js) e imagenes.
+  modulos/           Codigo de Python: limpieza de archivos, omisiones,
+                     repetitividad, estadistica y cache local.
+  datos/             Tus Excel y CSV. NO se suben a GitHub (.gitignore).
+                     Aqui tambien se guarda la cache (cache_noc.sqlite),
+                     que se puede borrar sin problema.
+  actualizar.bat     Manda el programa a la VM y lo reinicia (todo en un paso).
+                     actualizar.bat datos  = manda tambien los Excel de datos/.
+  configurar_llave.bat  Se corre una vez: evita escribir la contraseña de la VM.
+  vm/                Script que corre dentro de la VM (lo usa actualizar.bat).
+  _archivo/          Lo que ya no se usa. Se puede borrar cuando quieras.
+  .gitignore         Evita subir datos, bases y archivos de Office a GitHub.
+
+Archivos de datos que usa el programa (en datos/):
+  datos2026.xlsx          Alarmas DOWN / NOT RESPONDING y hojas de tickets.
+  Backoffice2026.xlsx     Hoja "Eventos 2026" para Repetitividad.
+  puertos_down.csv        Tickets ya levantados de Puertos down.
+  Llenado_incidencias.csv Omisiones.

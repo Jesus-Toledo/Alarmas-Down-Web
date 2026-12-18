@@ -23,11 +23,11 @@ NS_REL = '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}'
 NS_PKG = '{http://schemas.openxmlformats.org/package/2006/relationships}'
 EPOCH = dt.date(1899, 12, 30)
 
-CARPETA = os.path.dirname(os.path.abspath(__file__))
-TMP = os.path.join(CARPETA, 'temp_limpieza')
+CARPETA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # carpeta principal del programa
+TMP = os.path.join(CARPETA, 'datos', 'temp_limpieza')
 TMP_IN = os.path.join(TMP, 'entrada')
 TMP_OUT = os.path.join(TMP, 'salida')
-HIST = os.path.join(CARPETA, 'historial')
+HIST = os.path.join(CARPETA, 'datos', 'historial')
 
 
 # ----------------------------------------------------------------------------

@@ -10,7 +10,7 @@ import threading
 import time
 import zlib
 
-CARPETA = os.path.dirname(os.path.abspath(__file__))
+CARPETA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUTA = os.path.join(CARPETA, 'datos', 'cache_noc.sqlite')
 VERSION = 1   # súbela si cambia la forma de calcular, para descartar cachés viejos
 _lock = threading.Lock()

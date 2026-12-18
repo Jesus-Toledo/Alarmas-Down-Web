@@ -9,7 +9,7 @@ from collections import Counter
 import cache_local
 import limpieza as L
 
-CARPETA = os.path.dirname(os.path.abspath(__file__))
+CARPETA = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOJA = 'eventos 2026'
 _cache = {'mtime': None, 'ruta': None, 'datos': None}
 _lock = threading.Lock()
@@ -55,18 +55,36 @@ def _leer(ruta):
     g = lambda f, c: f[ix[L.norm(c)]]
     gdcp = ix.get(L.norm('GP Dcp'))
     sitios, nombres, regs, tipos, filas = {}, {}, {}, {}, []
+    icausa, iubi = ix.get(L.norm('CAUSA')), ix.get(L.norm('Ubicacion Geografica'))
+    en_seg, en_nom, en_reg, en_xy, en_cau, en_ev = {}, [], [], [], {}, []
     for f in gen:
         fk = L.fecha_key(g(f, 'CREATED DATE TIME'))
         if not fk or not fk.startswith('2026'):
             continue
         ciu, sit, eq = _limpio(g(f, 'CIUDAD')), _limpio(g(f, 'SITIO A')), _limpio(g(f, 'EQUIPO'))
+        if sit and _limpio(g(f, 'TIPO')).upper().startswith(('IRU', 'RN')):
+            kk = _clave(sit)
+            if kk not in en_seg:
+                en_seg[kk] = len(en_nom); en_nom.append(sit); en_reg.append(Counter()); en_xy.append([])
+            si = en_seg[kk]
+            rg0 = _limpio(g(f, 'REGION'))
+            en_reg[si][L.label_region(rg0) if rg0 else 'Sin región'] += 1
+            cz = re.sub(r'\s+', ' ', _limpio(f[icausa]) if icausa is not None else '').strip() or '(en blanco)'
+            en_ev.append([fk, si, en_cau.setdefault(cz, len(en_cau))])
+            if iubi is not None:
+                try:
+                    la, lo = [float(x) for x in str(f[iubi]).split(',')]
+                    if 14 < la < 33 and -118 < lo < -86:
+                        en_xy[si].append((la, lo))
+                except (TypeError, ValueError):
+                    pass
         kc = _clave(ciu) + '|' + _clave(sit) + '|' + _clave(eq)
-        if kc == '||':
+        if not (ciu and sit and eq):
             continue
         if kc not in sitios:
             sitios[kc] = len(sitios)
             nombres[kc] = Counter()
-        nombres[kc][' - '.join(x for x in (ciu or '(sin ciudad)', sit, eq) if x)] += 1
+        nombres[kc][' - '.join((ciu, sit, eq))] += 1
         reg = L.label_region(_limpio(g(f, 'REGION'))) if _limpio(g(f, 'REGION')) else 'Sin región'
         tp = _limpio(g(f, 'TIPO')) or 'Sin tipo'
         regs.setdefault(reg, len(regs))
@@ -84,7 +102,14 @@ def _leer(ruta):
         por_sitio.setdefault(r[1], Counter())[r[2]] += 1
     sit_reg = [por_sitio[i].most_common(1)[0][0] for i in range(len(lista_s))]
     filas.sort(key=lambda r: r[0])
-    return {'sitios': lista_s, 'sitioRegion': sit_reg, 'regiones': [rg_inv[i] for i in range(len(rg_inv))],
+    en_ev.sort(key=lambda r: r[0])
+    med = lambda v: sorted(v)[len(v) // 2]
+    enlaces = {'segs': [[en_nom[i], en_reg[i].most_common(1)[0][0],
+                         round(med([a for a, _ in en_xy[i]]), 4) if en_xy[i] else None,
+                         round(med([b for _, b in en_xy[i]]), 4) if en_xy[i] else None,
+                         [list(x) for x in sorted({(round(a, 4), round(b, 4)) for a, b in en_xy[i]})][:40]] for i in range(len(en_nom))],
+               'causas': list(en_cau), 'eventos': en_ev}
+    return {'enlaces': enlaces, 'sitios': lista_s, 'sitioRegion': sit_reg, 'regiones': [rg_inv[i] for i in range(len(rg_inv))],
             'tipos': [k for k, _ in sorted(tipos.items(), key=lambda x: x[1])], 'eventos': filas,
             'ultimo': filas[-1][0] if filas else None, 'archivo': os.path.basename(ruta)}
 
@@ -96,6 +121,6 @@ def datos():
     mt = os.path.getmtime(ruta)
     with _lock:
         if _cache['mtime'] != mt or _cache['ruta'] != ruta:
-            d, _ = cache_local.obtener('repetitividad', cache_local.firma(ruta), lambda: _leer(ruta))
+            d, _ = cache_local.obtener('repetitividad4', cache_local.firma(ruta), lambda: _leer(ruta))
             _cache.update(datos=d, mtime=mt, ruta=ruta)
         return _cache['datos']

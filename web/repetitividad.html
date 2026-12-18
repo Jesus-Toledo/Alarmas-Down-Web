@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repetitividad de enlaces · Portal NOC</title>
+<link rel="stylesheet" href="inicio.css">
+<link rel="stylesheet" href="omisiones.css">
+<link rel="stylesheet" href="creacion.css">
+<link rel="stylesheet" href="repetitividad.css">
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<main class="ancho">
+  <header class="enc">
+    <h1>Repetitividad</h1>
+    <p id="rp-sub">Sitios que caen más de una vez, desde cuándo y qué tickets tienen.</p>
+  </header>
+  <nav class="rp-tabs"><button type="button" id="tb-rep" class="act">Repetitividad</button><button type="button" id="tb-enl">Enlaces IRU y RN</button></nav>
+  <div id="tab-rep">
+  <p id="rp-msg" class="rp-msg">Leyendo Backoffice2026…</p>
+  <div id="rp-app" hidden>
+    <section class="rp-filtros">
+      <div class="rp-meses"><span class="rp-et">Mes</span><span id="f-mes"></span></div>
+      <label>Región <select id="f-reg"></select></label>
+      <span class="rp-leyenda"><i class="d r"></i>Activo (menos de 2 semanas) <i class="d n"></i>En observación (3.ª semana) <i class="d v"></i>Estable (4 semanas o más)</span>
+    </section>
+    <div class="rp-cols">
+      <section class="tarjeta rp-izq">
+        <div class="rp-th"><h3>Sitios que se repiten</h3><span class="s" id="rp-nsit"></span></div>
+        <input id="f-q" type="search" placeholder="Buscar ciudad, sitio o equipo">
+        <div class="rp-lista" id="rp-lista"></div>
+      </section>
+      <div class="rp-der">
+        <div class="rp-th rp-sel"><h3 id="rp-tit"></h3><button id="rp-todos" type="button" hidden>Ver todos</button></div>
+        <section class="rp-kpis" id="rp-kpis"></section>
+        <section class="tarjeta"><div class="rp-th"><h3>Caídas por semana</h3><span class="s" id="rp-tsub"></span></div><div id="rp-graf"></div></section>
+        <section class="tarjeta"><div class="rp-th"><h3>Tickets</h3><span class="s" id="rp-ntk"></span></div><div id="rp-tk"></div></section>
+      </div>
+    </div>
+  </div>
+  </div>
+  <div id="tab-enl" hidden>
+    <p id="en-msg" class="rp-msg">Leyendo Backoffice2026…</p>
+    <div id="en-app" hidden>
+      <section class="rp-filtros">
+        <div class="rp-meses"><span class="rp-et">Mes</span><span id="en-mes" class="mes-w"></span></div>
+        <label>Región <select id="en-reg"></select></label>
+        <span class="rp-leyenda" id="en-res"></span>
+      </section>
+      <div class="rp-cols">
+        <section class="tarjeta rp-izq en-izq">
+          <div class="rp-th"><h3>Segmentos que más caen</h3><span class="s" id="en-nseg"></span></div>
+          <input id="en-q" class="rp-q" type="search" placeholder="Buscar segmento">
+          <div class="rp-lista" id="en-lista"></div>
+        </section>
+        <div class="rp-der">
+          <div class="rp-th rp-sel"><h3 id="en-tit"></h3><button id="en-todos" type="button" hidden>Ver todos</button></div>
+          <section class="rp-kpis" id="en-kpis"></section>
+          <section class="tarjeta"><div class="rp-th"><h3>Caídas por semana</h3><span class="s" id="en-tsub"></span></div><div id="en-graf"></div></section>
+        </div>
+      </div>
+      <section class="tarjeta"><div class="rp-th"><h3>Caídas por mes</h3><span class="s" id="en-msub"></span></div><div id="en-mx"></div></section>
+      <div class="en-dos">
+        <section class="tarjeta"><div class="rp-th"><h3>Causas</h3><span class="s" id="en-csub"></span></div><div id="en-cau"></div></section>
+        <section class="tarjeta"><div class="rp-th"><h3>Ubicación</h3><span class="s" id="en-msg2"></span></div><div id="en-map"></div></section>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="menu.js"></script>
+<script src="repetitividad.js"></script>
+<script src="enlaces.js"></script>
+</body>
+</html>

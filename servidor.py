@@ -24,13 +24,18 @@ from collections import Counter, defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
+CARPETA = os.path.dirname(os.path.abspath(__file__))
+# Los módulos de Python viven en «modulos» (si aún están junto al servidor, también se encuentran)
+sys.path.insert(0, CARPETA)
+sys.path.insert(0, os.path.join(CARPETA, 'modulos'))
+CARPETA_WEB = os.path.join(CARPETA, 'web')
+
 import omisiones
 import limpieza
 import repetitividad
 import estadistica
 import cache_local
 
-CARPETA = os.path.dirname(os.path.abspath(__file__))
 CARPETA_DATOS = os.path.join(CARPETA, 'datos')
 PUERTO_BASE = 8765
 
@@ -69,6 +74,7 @@ ARCHIVOS_WEB = {
     '/omisiones_grupos.js': ('omisiones_grupos.js', 'application/javascript; charset=utf-8'),
     '/app.js': ('app.js', 'application/javascript; charset=utf-8'),
     '/repetitividad.js': ('repetitividad.js', 'application/javascript; charset=utf-8'),
+    '/enlaces.js': ('enlaces.js', 'application/javascript; charset=utf-8'),
     '/repetitividad.css': ('repetitividad.css', 'text/css; charset=utf-8'),
     '/repetitividad.html': ('repetitividad.html', 'text/html; charset=utf-8'),
     '/estadistica.html': ('estadistica.html', 'text/html; charset=utf-8'),
@@ -832,7 +838,9 @@ class Manejador(BaseHTTPRequestHandler):
             return
         if u.path in ARCHIVOS_WEB:
             nombre, tipo = ARCHIVOS_WEB[u.path]
-            ruta = os.path.join(CARPETA, nombre)
+            ruta = os.path.join(CARPETA_WEB, nombre)
+            if not os.path.isfile(ruta):
+                ruta = os.path.join(CARPETA, nombre)   # compatibilidad: archivos aún junto al servidor
             if not os.path.isfile(ruta):
                 self.send_error(404)
                 return
@@ -872,15 +880,17 @@ class Manejador(BaseHTTPRequestHandler):
 def main():
     servidor = None
     puerto = PUERTO_BASE
-    for p in range(PUERTO_BASE, PUERTO_BASE + 10):
+    host = os.environ.get('PORTAL_HOST', '127.0.0.1')  # en la VM: 0.0.0.0 para que lo vean otros equipos
+    base = int(os.environ.get('PORTAL_PUERTO', PUERTO_BASE))
+    for p in range(base, base + (1 if os.environ.get('PORTAL_PUERTO') else 10)):
         try:
-            servidor = ThreadingHTTPServer(('127.0.0.1', p), Manejador)
+            servidor = ThreadingHTTPServer((host, p), Manejador)
             puerto = p
             break
         except OSError:
             continue
     if servidor is None:
-        print('No pude abrir ningún puerto libre entre %d y %d.' % (PUERTO_BASE, PUERTO_BASE + 9))
+        print('No pude abrir ningún puerto libre (desde el %d).' % base)
         sys.exit(1)
 
     url = 'http://localhost:%d/' % puerto
@@ -891,7 +901,8 @@ def main():
     print()
     print('Abre esta dirección en Chrome o Edge:  ' + url)
     print('Para cerrar el programa, cierra esta ventana (o Ctrl + C).')
-    threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    if not os.environ.get('PORTAL_SIN_NAVEGADOR'):
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:
